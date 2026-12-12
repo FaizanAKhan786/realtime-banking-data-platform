@@ -1,0 +1,30 @@
+{
+  "uid": "infrastructure-monitoring",
+  "title": "04 - Infrastructure & API Monitoring",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Redis Cache Hit Rate (%)",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"expr": "banking_redis_cache_hit_rate_pct", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Process Memory (MB)",
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "targets": [{"expr": "banking_process_memory_mb", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "API Request Latency P95 (s)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(banking_api_request_latency_seconds_bucket[5m])) by (le))", "refId": "A"}]
+    }
+  ]
+}

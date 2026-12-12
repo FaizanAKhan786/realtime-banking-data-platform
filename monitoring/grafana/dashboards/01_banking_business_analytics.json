@@ -1,0 +1,23 @@
+{
+  "uid": "banking-business-analytics",
+  "title": "01 - Banking Business Analytics",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Transactions Per Second",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"expr": "banking_transactions_per_second", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Processed Transactions by Currency & Status",
+      "gridPos": {"h": 8, "w": 18, "x": 6, "y": 0},
+      "targets": [{"expr": "sum by (currency, status) (rate(banking_transactions_processed_total[1m]))", "refId": "A"}]
+    }
+  ]
+}

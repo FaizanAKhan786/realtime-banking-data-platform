@@ -1,0 +1,33 @@
+{
+  "uid": "streaming-pipeline-performance",
+  "title": "02 - Streaming Pipeline Performance",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Spark Input vs Processing Rate (rows/sec)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "banking_spark_input_rows_per_sec", "legendFormat": "Input", "refId": "A"},
+        {"expr": "banking_spark_processing_rows_per_sec", "legendFormat": "Processing", "refId": "B"}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "End-to-End Latency P95 (s)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(banking_e2e_processing_latency_seconds_bucket[5m])) by (le))", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Kafka Consumer Lag",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+      "targets": [{"expr": "banking_kafka_consumer_lag_records", "refId": "A"}]
+    }
+  ]
+}

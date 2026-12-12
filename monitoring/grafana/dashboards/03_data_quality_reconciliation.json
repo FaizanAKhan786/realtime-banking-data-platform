@@ -1,0 +1,30 @@
+{
+  "uid": "data-quality-reconciliation",
+  "title": "03 - Data Quality & Reconciliation",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Duplicate Events Filtered",
+      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 0},
+      "targets": [{"expr": "banking_duplicate_events_detected_total", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Dead Letter Queue Events",
+      "gridPos": {"h": 6, "w": 8, "x": 8, "y": 0},
+      "targets": [{"expr": "sum(banking_dlq_events_total)", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Data Quality Failures by Rule",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 6},
+      "targets": [{"expr": "banking_data_quality_failures_total", "refId": "A"}]
+    }
+  ]
+}

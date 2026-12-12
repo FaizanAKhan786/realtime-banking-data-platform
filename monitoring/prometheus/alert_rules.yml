@@ -1,0 +1,31 @@
+groups:
+  - name: banking_streaming_alerts
+    rules:
+      - alert: HighKafkaConsumerLag
+        expr: banking_kafka_consumer_lag_records > 10000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka consumer lag exceeds 10,000 records"
+      - alert: HighEndToEndLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(banking_e2e_processing_latency_seconds_bucket[5m])) by (le)) > 3.0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "End-to-end streaming latency P95 breached 3s SLA target"
+      - alert: DeadLetterQueueSpike
+        expr: increase(banking_dlq_events_total[5m]) > 50
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Elevated dead-letter queue volume detected"
+      - alert: SparkBatchFailures
+        expr: increase(banking_spark_failed_batches_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spark Structured Streaming micro-batch failure detected"
