@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "DeadLetterEvent",
+  "namespace": "com.banking.cdc.dlq",
+  "fields": [
+    {"name": "dlq_id", "type": "string"},
+    {"name": "source_topic", "type": "string"},
+    {"name": "error_code", "type": "string"},
+    {"name": "error_message", "type": "string"},
+    {"name": "failed_at", "type": "string"},
+    {"name": "retry_count", "type": "int", "default": 0},
+    {"name": "raw_payload", "type": "string"}
+  ]
+}

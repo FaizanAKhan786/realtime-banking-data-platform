@@ -1,0 +1,71 @@
+topics:
+  - name: banking.public.customers
+    partitions: 6
+    replication_factor: 1
+    config:
+      cleanup.policy: compact,delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.public.accounts
+    partitions: 6
+    replication_factor: 1
+    config:
+      cleanup.policy: compact,delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.public.transactions
+    partitions: 12
+    replication_factor: 1
+    config:
+      cleanup.policy: delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.public.transaction_entries
+    partitions: 12
+    replication_factor: 1
+    config:
+      cleanup.policy: delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.public.merchants
+    partitions: 3
+    replication_factor: 1
+    config:
+      cleanup.policy: compact,delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.public.loans
+    partitions: 3
+    replication_factor: 1
+    config:
+      cleanup.policy: compact,delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.transactions.validated
+    partitions: 12
+    replication_factor: 1
+    config:
+      cleanup.policy: delete
+      compression.type: lz4
+      retention.ms: "604800000"
+  - name: banking.transactions.invalid
+    partitions: 3
+    replication_factor: 1
+    config:
+      cleanup.policy: delete
+      compression.type: lz4
+      retention.ms: "1209600000"
+  - name: banking.transactions.dlq
+    partitions: 3
+    replication_factor: 1
+    config:
+      cleanup.policy: delete
+      compression.type: lz4
+      retention.ms: "1209600000"
+  - name: banking.transactions.aggregated
+    partitions: 6
+    replication_factor: 1
+    config:
+      cleanup.policy: delete
+      compression.type: lz4
+      retention.ms: "604800000"
