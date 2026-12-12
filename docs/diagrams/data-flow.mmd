@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant Gen as Generator / Client
+    participant PG as PostgreSQL 16 Ledger
+    participant Deb as Debezium CDC
+    participant Kafka as Kafka KRaft + Avro
+    participant Spark as Spark Streaming
+    participant Delta as Delta Lake (B/S/G)
+    participant OLAP as ClickHouse / DuckDB
+    participant API as FastAPI + Redis
+    participant UI as React Dashboard
+
+    Gen->>PG: Atomic Tx (idempotency_key + DEBIT=CREDIT)
+    PG->>Deb: WAL pgoutput logical replication stream
+    Deb->>Kafka: Produce Avro CDC envelope (key=customer_id)
+    Kafka->>Spark: Read micro-batch stream
+    Spark->>Delta: Append Bronze immutable CDC record
+    Spark->>Spark: Validate 35 rules + watermark + dedup by (updated_at, lsn)
+    Spark->>Delta: MERGE INTO Silver (reject stale out-of-order)
+    Spark->>Delta: Update Gold tumbling/sliding windows
+    Delta->>OLAP: Sync analytical facts & SCD1/SCD2 dimensions
+    UI->>API: GET /api/v1/analytics/overview
+    API->>OLAP: Query on cache miss -> populate Redis TTL
+    API-->>UI: JSON telemetry + WebSocket live updates

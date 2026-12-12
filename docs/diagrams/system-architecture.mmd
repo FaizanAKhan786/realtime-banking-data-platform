@@ -1,0 +1,18 @@
+flowchart LR
+    GEN["Synthetic Banking Data Generator\n(Python + Faker + Deterministic Seed)"] --> PG["PostgreSQL 16 OLTP\n13 Normalized Tables + Partitioning\nDouble-Entry Ledger + Idempotency"]
+    PG -->|"WAL Logical Decoding (pgoutput)"| DEB["Debezium 2.7 Connector\nKafka Connect (Avro + Tombstones)"]
+    DEB --> KAFKA["Apache Kafka 3.8 (KRaft)\n+ Confluent Schema Registry 7.7"]
+    KAFKA --> SPARK["Spark Structured Streaming 3.5.3\nWatermarking + Dedup + Validation"]
+    SPARK -->|"Valid Events"| BRONZE["Delta Lake Bronze\nImmutable Raw CDC"]
+    BRONZE -->|"MERGE INTO (LSN Guard)"| SILVER["Delta Lake Silver\nCleaned + Deduplicated"]
+    SILVER -->|"Tumbling / Sliding Windows"| GOLD["Delta Lake Gold\nAggregations & Metrics"]
+    SPARK -->|"Invalid / Schema Violations"| DLQ["Kafka DLQ & Quarantine\nControlled Reprocessing"]
+    SILVER --> CH["ClickHouse / DuckDB OLAP\nReplacingMergeTree & Star Schema"]
+    CH --> REDIS["Redis 7.4 Cache\nTTL + Invalidation + Metrics"]
+    REDIS --> API["FastAPI REST + WebSocket/SSE\nRate Limit + Auth + /metrics"]
+    CH --> API
+    API --> UI["React + TypeScript Dashboard\n6 Enterprise Pages + Recharts"]
+    AIRFLOW["Apache Airflow 2.10\n8 Batch & Reconciliation DAGs"] --> CH
+    AIRFLOW --> SILVER
+    PROM["Prometheus + Alert Rules"] --> GRAF["Grafana\n4 Provisioned Dashboards"]
+    API --> PROM

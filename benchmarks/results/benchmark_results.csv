@@ -1,0 +1,4 @@
+transactions,generation_seconds,generation_eps,olap_load_seconds,raw_query_ms,optimized_query_ms,query_speedup_x,uncached_p50_ms,uncached_p95_ms,cached_p50_ms,cached_p95_ms,dq_score_pct,dq_seconds,reconciliation_status
+10000,1.768,5656.11,0.614,7.475,2.167,3.45,13.018,15.492,0.035,0.053,100.0,0.089,RECONCILED
+100000,9.653,10359.47,2.312,28.613,2.271,12.6,17.285,18.913,0.037,0.055,100.0,0.29,RECONCILED
+1000000,85.702,11668.34,13.601,113.45,2.629,43.15,27.186,31.555,0.041,0.125,100.0,1.933,RECONCILED

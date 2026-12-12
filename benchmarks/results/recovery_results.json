@@ -1,0 +1,50 @@
+[
+  {
+    "scenario": "Redis Unavailability",
+    "initial_state": "Configured Redis unreachable on port 59999",
+    "failure_introduced": "Connection refused on Redis TCP socket",
+    "expected_result": "Graceful fallback to in-memory TTL cache without API failure",
+    "actual_result": "Fallback backend=in_memory_fallback, read={'ok': True}",
+    "recovery_mechanism": "Cache-aside automatic in-memory TTL fallback",
+    "recovery_duration_ms": 1521.485,
+    "data_loss": 0,
+    "duplicate_count": 0,
+    "reconciled": true
+  },
+  {
+    "scenario": "Debezium Connector Restart & Overlapping Replay",
+    "initial_state": "50 CDC frames committed up to LSN 900",
+    "failure_introduced": "Connector stop/restart replaying overlapping LSNs 40..50 + new 51..100",
+    "expected_result": "Zero duplicate emissions for already-committed LSNs",
+    "actual_result": "Batch1=50 frames, Restart Batch2=50 new frames, last_lsn=1700",
+    "recovery_mechanism": "Persistent LSN offset checkpointing (CdcOffsetState)",
+    "recovery_duration_ms": 15.745,
+    "data_loss": 0,
+    "duplicate_count": 0,
+    "reconciled": true
+  },
+  {
+    "scenario": "OLTP Transaction Failure & Atomic Rollback",
+    "initial_state": "Account balance 100.0000 QAR",
+    "failure_introduced": "Attempted overdraft withdrawal of 999.0000 QAR",
+    "expected_result": "LedgerInvariantError raised and 0 partial rows committed",
+    "actual_result": "rolled_back=True, committed_tx_count=0",
+    "recovery_mechanism": "SQLAlchemy atomic_session rollback",
+    "recovery_duration_ms": 136.509,
+    "data_loss": 0,
+    "duplicate_count": 0,
+    "reconciled": true
+  },
+  {
+    "scenario": "Invalid Events, Quarantine & DLQ Reprocessing",
+    "initial_state": "Mixed stream with unsupported currency XXX and negative amount",
+    "failure_introduced": "Schema/domain violation injected into batch",
+    "expected_result": "Invalid row quarantined with rule codes and recovered via remediation",
+    "actual_result": "quarantined=1, recovered=1, remaining=0",
+    "recovery_mechanism": "DataQualityEngine quarantine + reprocess_quarantined_records",
+    "recovery_duration_ms": 16.862,
+    "data_loss": 0,
+    "duplicate_count": 0,
+    "reconciled": true
+  }
+]

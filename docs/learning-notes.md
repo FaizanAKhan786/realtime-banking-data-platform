@@ -1,0 +1,7 @@
+# Engineering Learning Notes & Pitfalls Solved
+
+1. **DuckDB `INSERT OR REPLACE` with Multiple Unique Constraints**: Having both `PRIMARY KEY` on surrogate key (`branch_sk`) and `UNIQUE` on natural key (`branch_id`) causes DuckDB `BinderException` during `INSERT OR REPLACE` because the conflict target is ambiguous. Keeping `PRIMARY KEY` on the 1:1 hashed surrogate key resolves it cleanly.
+2. **Salary-Cycle Synthetic Timestamp Edge Case**: When boosting synthetic events on salary cycle days (`25..28`), replacing only the `day` on a mid-month date near the anchor date (`2026-12-10` -> `2026-12-25`) inadvertently created future timestamps caught by DQ rule `DQ-014`. Stepping back one month when `candidate > anchor_time` resolved it.
+3. **PySpark + Delta Lake Offline/Sandboxed Startup on Windows**: Calling `configure_spark_with_delta_pip()` invokes Apache Ivy resolution against `~/.ivy2/cache` and Maven Central. Detecting already-cached Delta 3.2.1 JARs and passing `spark.jars` directly avoids network resolution and makes Spark startup deterministic and fast.
+4. **Windows PowerShell Execution Policy & `npm.ps1`**: Restricted PowerShell execution policies block `npm.ps1` wrapper scripts; invoking `npm.cmd` directly works reliably in automation scripts.
+5. **Session Flushing for Intra-Transaction Queries**: With SQLAlchemy `autoflush=False`, calling `session.flush()` at the end of `LedgerService.post_transaction()` ensures child `transaction_entries` are visible to subsequent queries in the same unit of work.

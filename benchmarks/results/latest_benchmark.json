@@ -1,0 +1,65 @@
+{
+  "executed_at": "2026-12-12T21:39:16.931590+00:00",
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "python": "3.12.0"
+  },
+  "stream_eps": 13752.25,
+  "spark_throughput_eps": 122.05,
+  "micro_batch_duration_ms": 40966.31,
+  "p50_latency_ms": 13.018,
+  "p95_latency_ms": 15.492,
+  "p99_latency_ms": 17.816,
+  "dlq_events": 0,
+  "scales": [
+    {
+      "transactions": 10000,
+      "generation_seconds": 1.768,
+      "generation_eps": 5656.11,
+      "olap_load_seconds": 0.614,
+      "raw_query_ms": 7.475,
+      "optimized_query_ms": 2.167,
+      "query_speedup_x": 3.45,
+      "uncached_p50_ms": 13.018,
+      "uncached_p95_ms": 15.492,
+      "cached_p50_ms": 0.035,
+      "cached_p95_ms": 0.053,
+      "dq_score_pct": 100.0,
+      "dq_seconds": 0.089,
+      "reconciliation_status": "RECONCILED"
+    },
+    {
+      "transactions": 100000,
+      "generation_seconds": 9.653,
+      "generation_eps": 10359.47,
+      "olap_load_seconds": 2.312,
+      "raw_query_ms": 28.613,
+      "optimized_query_ms": 2.271,
+      "query_speedup_x": 12.6,
+      "uncached_p50_ms": 17.285,
+      "uncached_p95_ms": 18.913,
+      "cached_p50_ms": 0.037,
+      "cached_p95_ms": 0.055,
+      "dq_score_pct": 100.0,
+      "dq_seconds": 0.29,
+      "reconciliation_status": "RECONCILED"
+    },
+    {
+      "transactions": 1000000,
+      "generation_seconds": 85.702,
+      "generation_eps": 11668.34,
+      "olap_load_seconds": 13.601,
+      "raw_query_ms": 113.45,
+      "optimized_query_ms": 2.629,
+      "query_speedup_x": 43.15,
+      "uncached_p50_ms": 27.186,
+      "uncached_p95_ms": 31.555,
+      "cached_p50_ms": 0.041,
+      "cached_p95_ms": 0.125,
+      "dq_score_pct": 100.0,
+      "dq_seconds": 1.933,
+      "reconciliation_status": "RECONCILED"
+    }
+  ]
+}

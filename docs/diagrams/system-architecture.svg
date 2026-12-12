@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540">
+  <rect width="1280" height="540" fill="#f8fafc"/>
+  <text x="40" y="42" fill="#0f172a" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="700">Enterprise Banking CDC &amp; Real-Time Streaming Architecture</text>
+  <text x="40" y="66" fill="#475569" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13">End-to-End Event Flow: OLTP Ledger -&gt; Debezium WAL CDC -&gt; Kafka KRaft -&gt; Spark Medallion Delta Lake -&gt; ClickHouse/DuckDB -&gt; FastAPI &amp; React</text>
+
+  <!-- Boxes Row 1: Ingestion & Streaming -->
+  <g font-family="Inter,Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <rect x="40" y="110" width="170" height="90" rx="10" fill="#0f172a"/>
+    <text x="125" y="145" fill="#fff" font-size="13" font-weight="700">Synthetic Generator</text>
+    <text x="125" y="166" fill="#94a3b8" font-size="11">Faker + Decimal + Seed 42</text>
+    <text x="125" y="183" fill="#38bdf8" font-size="11">10K to 50M Profiles</text>
+
+    <rect x="245" y="110" width="175" height="90" rx="10" fill="#1e293b"/>
+    <text x="332" y="145" fill="#fff" font-size="13" font-weight="700">PostgreSQL 16 OLTP</text>
+    <text x="332" y="166" fill="#94a3b8" font-size="11">13 Tables + Partitioned</text>
+    <text x="332" y="183" fill="#34d399" font-size="11">Double-Entry + WAL</text>
+
+    <rect x="455" y="110" width="175" height="90" rx="10" fill="#312e81"/>
+    <text x="542" y="145" fill="#fff" font-size="13" font-weight="700">Debezium + Connect</text>
+    <text x="542" y="166" fill="#c7d2fe" font-size="11">pgoutput Logical Slot</text>
+    <text x="542" y="183" fill="#a5b4fc" font-size="11">Tombstones + Offsets</text>
+
+    <rect x="665" y="110" width="180" height="90" rx="10" fill="#4338ca"/>
+    <text x="755" y="145" fill="#fff" font-size="13" font-weight="700">Kafka KRaft + Avro</text>
+    <text x="755" y="166" fill="#e0e7ff" font-size="11">Schema Registry 7.7</text>
+    <text x="755" y="183" fill="#c7d2fe" font-size="11">10 Topics + DLQ</text>
+
+    <rect x="880" y="110" width="195" height="90" rx="10" fill="#065f46"/>
+    <text x="977" y="145" fill="#fff" font-size="13" font-weight="700">Spark Streaming 3.5</text>
+    <text x="977" y="166" fill="#d1fae5" font-size="11">Watermarking + Dedup</text>
+    <text x="977" y="183" fill="#6ee7b7" font-size="11">Tumbling &amp; Sliding Win</text>
+
+    <rect x="1110" y="110" width="130" height="90" rx="10" fill="#7f1d1d"/>
+    <text x="1175" y="145" fill="#fff" font-size="13" font-weight="700">DLQ / Quarantine</text>
+    <text x="1175" y="166" fill="#fecaca" font-size="11">35 DQ Rules</text>
+    <text x="1175" y="183" fill="#fca5a5" font-size="11">Reprocessing</text>
+  </g>
+
+  <!-- Arrows Row 1 -->
+  <g stroke="#64748b" stroke-width="2.5" fill="none">
+    <line x1="210" y1="155" x2="245" y2="155"/>
+    <line x1="420" y1="155" x2="455" y2="155"/>
+    <line x1="630" y1="155" x2="665" y2="155"/>
+    <line x1="845" y1="155" x2="880" y2="155"/>
+    <line x1="1075" y1="155" x2="1110" y2="155" stroke="#ef4444" stroke-dasharray="5,4"/>
+  </g>
+
+  <!-- Row 2: Medallion Lakehouse & OLAP -->
+  <g font-family="Inter,Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <rect x="260" y="265" width="210" height="90" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="365" y="298" fill="#0f172a" font-size="13" font-weight="700">Delta Lake Medallion</text>
+    <text x="365" y="318" fill="#475569" font-size="11">Bronze -&gt; Silver MERGE -&gt; Gold</text>
+    <text x="365" y="336" fill="#4f46e5" font-size="11">ACID + Time Travel + MinIO S3</text>
+
+    <rect x="520" y="265" width="220" height="90" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="630" y="298" fill="#0f172a" font-size="13" font-weight="700">ClickHouse / DuckDB OLAP</text>
+    <text x="630" y="318" fill="#475569" font-size="11">ReplacingMergeTree + MVs</text>
+    <text x="630" y="336" fill="#059669" font-size="11">Star Schema SCD1 / SCD2</text>
+
+    <rect x="790" y="265" width="190" height="90" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="885" y="298" fill="#0f172a" font-size="13" font-weight="700">Redis 7.4 Cache</text>
+    <text x="885" y="318" fill="#475569" font-size="11">TTL Cache-Aside + Metrics</text>
+    <text x="885" y="336" fill="#d97706" font-size="11">Non-Authoritative Speedup</text>
+
+    <rect x="1030" y="265" width="210" height="90" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="1135" y="298" fill="#0f172a" font-size="13" font-weight="700">Apache Airflow 2.10</text>
+    <text x="1135" y="318" fill="#475569" font-size="11">8 Batch &amp; Reconciliation DAGs</text>
+    <text x="1135" y="336" fill="#4f46e5" font-size="11">Delta OPTIMIZE + Backfills</text>
+  </g>
+
+  <!-- Row 3: Serving & Monitoring -->
+  <g font-family="Inter,Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <rect x="310" y="410" width="280" height="90" rx="10" fill="#0f172a"/>
+    <text x="450" y="445" fill="#fff" font-size="14" font-weight="700">FastAPI Service (REST + WS/SSE)</text>
+    <text x="450" y="466" fill="#94a3b8" font-size="11">16+ Endpoints · Auth · Rate Limit · /metrics</text>
+
+    <rect x="640" y="410" width="280" height="90" rx="10" fill="#4f46e5"/>
+    <text x="780" y="445" fill="#fff" font-size="14" font-weight="700">React + TypeScript Dashboard</text>
+    <text x="780" y="466" fill="#e0e7ff" font-size="11">6 Enterprise Pages · Recharts · CSV Export</text>
+
+    <rect x="970" y="410" width="270" height="90" rx="10" fill="#1e293b"/>
+    <text x="1105" y="445" fill="#fff" font-size="14" font-weight="700">Prometheus + Grafana</text>
+    <text x="1105" y="466" fill="#94a3b8" font-size="11">4 Provisioned Dashboards + Alert Rules</text>
+  </g>
+
+  <g stroke="#64748b" stroke-width="2" fill="none">
+    <line x1="977" y1="200" x2="365" y2="265"/>
+    <line x1="470" y1="310" x2="520" y2="310"/>
+    <line x1="740" y1="310" x2="790" y2="310"/>
+    <line x1="630" y1="355" x2="450" y2="410"/>
+    <line x1="885" y1="355" x2="490" y2="410"/>
+    <line x1="590" y1="455" x2="640" y2="455"/>
+    <line x1="590" y1="435" x2="970" y2="435" stroke-dasharray="4,3"/>
+  </g>
+</svg>
