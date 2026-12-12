@@ -1,0 +1,45 @@
+erDiagram
+    BRANCHES ||--o{ CUSTOMERS : "home_branch_id"
+    BRANCHES ||--o{ ACCOUNTS : "branch_id"
+    BRANCHES ||--o{ TRANSACTIONS : "branch_id"
+    BRANCHES ||--o{ LOANS : "branch_id"
+
+    CUSTOMERS ||--o{ ACCOUNTS : "customer_id"
+    CUSTOMERS ||--o{ BENEFICIARIES : "customer_id"
+    CUSTOMERS ||--o{ CARDS : "customer_id"
+    CUSTOMERS ||--o{ TRANSACTIONS : "customer_id"
+    CUSTOMERS ||--o{ LOANS : "customer_id"
+
+    ACCOUNTS ||--o{ CARDS : "account_id"
+    ACCOUNTS ||--o{ MERCHANTS : "settlement_account_id"
+    ACCOUNTS ||--o{ TRANSACTIONS : "source_account_id"
+    ACCOUNTS ||--o{ TRANSACTION_ENTRIES : "account_id"
+    ACCOUNTS ||--o{ LOANS : "account_id"
+
+    MERCHANTS ||--o{ TRANSACTIONS : "merchant_id"
+    CARDS ||--o{ TRANSACTIONS : "card_id"
+    BENEFICIARIES ||--o{ TRANSACTIONS : "beneficiary_id"
+
+    TRANSACTIONS ||--|{ TRANSACTION_ENTRIES : "transaction_id (balanced DEBIT=CREDIT)"
+    TRANSACTIONS ||--o{ TRANSACTION_STATUS_HISTORY : "transaction_id"
+    TRANSACTIONS ||--o| LOAN_PAYMENTS : "transaction_id"
+
+    LOANS ||--o{ LOAN_PAYMENTS : "loan_id"
+
+    EXCHANGE_RATES {
+        string rate_id PK
+        string base_currency
+        string quote_currency
+        decimal rate
+        timestamptz effective_at
+    }
+
+    AUDIT_EVENTS {
+        string audit_id PK
+        string entity_type
+        string entity_id
+        string action
+        string actor
+        jsonb payload_json
+        timestamptz occurred_at
+    }
