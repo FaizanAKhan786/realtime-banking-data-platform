@@ -1,0 +1,25 @@
+{
+  "seed": 42,
+  "profile": {
+    "name": "development",
+    "transactions": 10000,
+    "customers": 1000,
+    "accounts": 2500,
+    "merchants": 250,
+    "branches": 20,
+    "cards": 1200,
+    "loans": 500,
+    "beneficiaries": 1500
+  },
+  "generated_at": "2026-12-12T21:39:48.732480Z",
+  "elapsed_seconds": 1.897,
+  "records_per_second": 5271.48,
+  "anomaly_counts": {
+    "duplicate": 10,
+    "late_arriving": 10,
+    "out_of_order": 10,
+    "invalid": 10,
+    "schema_v2": 10
+  },
+  "file_format": "parquet"
+}
