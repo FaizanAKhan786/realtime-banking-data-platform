@@ -33,6 +33,10 @@ jobs:
           --health-retries 10
       clickhouse:
         image: clickhouse/clickhouse-server:24.8-alpine
+        env:
+          CLICKHOUSE_DB: banking_analytics
+          CLICKHOUSE_USER: default
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
         ports:
           - 8123:8123
         options: >-

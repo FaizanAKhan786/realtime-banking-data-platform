@@ -92,5 +92,31 @@ def test_live_postgres_redis_and_clickhouse_containers() -> None:
     client = ch.connect()
     for stmt in [s.strip() for s in ddl.split(";") if s.strip()]:
         client.command(stmt)
-    rows = ch.query_dicts("SELECT count() AS cnt FROM banking_analytics.fact_transactions")
-    assert len(rows) == 1
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    ch.insert_transactions(
+        [
+            {
+                "transaction_id": "ci-ch-tx-1",
+                "idempotency_key": "ci-ch-idem-1",
+                "customer_id": "ci-cust-1",
+                "source_account_id": "ci-acc-1",
+                "destination_account_id": "clr-qar",
+                "branch_id": "br-1",
+                "merchant_id": None,
+                "transaction_type": "merchant_payment",
+                "channel": "api_gateway",
+                "currency": "QAR",
+                "amount": Decimal("125.0000"),
+                "fee_amount": Decimal("0.0000"),
+                "usd_equivalent_amount": Decimal("34.3407"),
+                "status": "settled",
+                "is_deleted": 0,
+                "event_time": now,
+                "updated_at": now,
+            }
+        ]
+    )
+    rows = ch.query_dicts("SELECT count() AS cnt FROM banking_analytics.fact_transactions FINAL")
+    assert rows[0]["cnt"] >= 1

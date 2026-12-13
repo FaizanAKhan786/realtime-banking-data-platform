@@ -16,17 +16,21 @@ class ClickHouseClient:
         self.cfg = settings or get_settings()
         self._client = None
 
-    def connect(self):
-        if self._client is None:
-            self._client = clickhouse_connect.get_client(
+    def connect(self, database: str | None = None):
+        target_db = database or "default"
+        if self._client is None or database is not None:
+            client = clickhouse_connect.get_client(
                 host=self.cfg.clickhouse_host,
                 port=self.cfg.clickhouse_port,
                 username=self.cfg.clickhouse_user,
                 password=self.cfg.clickhouse_password,
-                database=self.cfg.clickhouse_db,
+                database=target_db,
                 connect_timeout=3,
                 send_receive_timeout=10,
             )
+            if database is None:
+                self._client = client
+            return client
         return self._client
 
     def ping(self) -> bool:
