@@ -66,6 +66,8 @@ class TransactionDetailResponse(BaseModel):
     settled_at: str | None
     ledger_entries: list[LedgerEntryItem]
     status_history: list[StatusHistoryItem]
+    validation_checks: list[dict[str, Any]] = Field(default_factory=list)
+    lineage_path: list[dict[str, str]] = Field(default_factory=list)
 
 
 class CurrencyTotal(BaseModel):

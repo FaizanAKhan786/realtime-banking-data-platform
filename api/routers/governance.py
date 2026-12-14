@@ -56,3 +56,18 @@ def reconciliation(svc: BankingAnalyticsService = Depends(get_service)) -> dict:
 )
 def trigger_reconciliation(svc: BankingAnalyticsService = Depends(get_service)) -> dict:
     return svc.get_reconciliation()
+
+
+@router.get("/lineage")
+def lineage_overview(svc: BankingAnalyticsService = Depends(get_service)) -> dict:
+    return svc.get_lineage_overview()
+
+
+@router.get("/failure-recovery")
+def failure_recovery_summary(svc: BankingAnalyticsService = Depends(get_service)) -> dict:
+    return svc.get_failure_recovery_summary()
+
+
+@router.get("/analytics/account-reconciliation")
+def account_reconciliation(svc: BankingAnalyticsService = Depends(get_service)) -> list[dict]:
+    return svc.get_account_reconciliation()

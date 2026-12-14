@@ -568,6 +568,44 @@ class BankingAnalyticsService:
             """,
             [transaction_id],
         )
+        debits = sum(float(e["amount"]) for e in entries if e["entry_direction"] == "DEBIT")
+        credits = sum(float(e["amount"]) for e in entries if e["entry_direction"] == "CREDIT")
+        balanced = abs(debits - credits) < 0.0001 and len(entries) >= 2
+        validation_checks = [
+            {
+                "check": "DQ-025 Double-Entry Balance",
+                "passed": balanced,
+                "detail": f"DEBIT={debits:.4f} / CREDIT={credits:.4f} {r['currency']}",
+            },
+            {
+                "check": "DQ-016 Currency Contract",
+                "passed": r["currency"] in ("QAR", "AED", "SAR", "INR", "USD", "EUR", "GBP"),
+                "detail": f"currency={r['currency']}",
+            },
+            {
+                "check": "DQ-031 Lifecycle Audit History",
+                "passed": len(history) >= 1,
+                "detail": f"{len(history)} status transitions recorded",
+            },
+        ]
+        lineage_path = [
+            {"stage": "OLTP Source", "asset": "postgres.public.transactions", "status": "captured"},
+            {
+                "stage": "CDC Stream",
+                "asset": "debezium -> kafka.banking.public.transactions",
+                "status": "contract_v2",
+            },
+            {
+                "stage": "Lakehouse Silver",
+                "asset": "delta.silver.transactions",
+                "status": "dedup_by_lsn",
+            },
+            {
+                "stage": "Warehouse Mart",
+                "asset": "dbt.marts.fct_transactions",
+                "status": "reconciled",
+            },
+        ]
         return {
             "transaction": {
                 "transaction_id": r["transaction_id"],
@@ -600,6 +638,8 @@ class BankingAnalyticsService:
                 for e in entries
             ],
             "status_history": history,
+            "validation_checks": validation_checks,
+            "lineage_path": lineage_path,
         }
 
     def get_data_quality_summary(self) -> dict[str, Any]:
@@ -727,3 +767,67 @@ class BankingAnalyticsService:
                 "note": "Analytical database not initialized yet",
             }
         return reconcile_oltp_vs_analytical(duckdb_path=self.db_path)
+
+    def get_lineage_overview(self) -> dict[str, Any]:
+        from quality.lineage import get_lineage_manifest
+
+        return {
+            "pipelines": get_lineage_manifest(),
+            "aws_lakehouse_path": [
+                "Amazon RDS PostgreSQL 16 (WAL)",
+                "Debezium + Amazon MSK",
+                "Spark on EMR Serverless (Bronze -> Silver MERGE -> Gold)",
+                "Amazon S3 Delta / Iceberg + AWS Glue Data Catalog",
+                "Amazon Redshift Serverless (Manifest COPY) / Athena + dbt",
+            ],
+            "data_contract": "quality/contracts/transactions_contract_v2.yaml",
+        }
+
+    def get_account_reconciliation(self, limit: int = 10) -> list[dict[str, Any]]:
+        if not self._has_transactions_table():
+            return []
+        rows = self._query(
+            "account_recon",
+            """
+            SELECT
+                a.account_id,
+                a.currency,
+                a.account_type,
+                CAST(a.current_balance AS DECIMAL(18,4)) AS current_balance,
+                COALESCE(SUM(CASE WHEN e.entry_direction = 'CREDIT' THEN CAST(e.amount AS DECIMAL(18,4)) ELSE -CAST(e.amount AS DECIMAL(18,4)) END), 0) AS net_ledger_delta,
+                COUNT(DISTINCT e.transaction_id) AS ledger_tx_count
+            FROM accounts a
+            LEFT JOIN transaction_entries e ON a.account_id = e.account_id
+            GROUP BY a.account_id, a.currency, a.account_type, a.current_balance
+            ORDER BY ledger_tx_count DESC
+            LIMIT ?
+            """,
+            [limit],
+        )
+        for row in rows:
+            row["masked_account"] = mask_account_number(str(row.pop("account_id")))
+            row["current_balance"] = str(row["current_balance"])
+            row["net_ledger_delta"] = str(row["net_ledger_delta"])
+        return rows
+
+    def get_failure_recovery_summary(self) -> dict[str, Any]:
+        q_file = self.cfg.quarantine_base_path / "quarantined_transactions.jsonl"
+        q_count = 0
+        if q_file.exists():
+            q_count = len(
+                [ln for ln in q_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            )
+        ckpt_dir = self.cfg.checkpoint_base_path / "transactions_cdc_stream"
+        has_checkpoint = ckpt_dir.exists()
+        dlq_path = self.cfg.quarantine_base_path / "spark_dlq"
+        return {
+            "checkpoint_present": has_checkpoint,
+            "quarantined_records": q_count,
+            "spark_dlq_present": dlq_path.exists(),
+            "replay_policy": "failOnDataLoss=True on financial Kafka path; controlled Bronze->Silver LSN replay",
+            "idempotency_guarantees": [
+                "OLTP PostgreSQL unique idempotency_key",
+                "Spark Silver MERGE deduplication by (transaction_id, source_lsn)",
+                "AWS SQS/Lambda DynamoDB-style conditional claim key",
+            ],
+        }

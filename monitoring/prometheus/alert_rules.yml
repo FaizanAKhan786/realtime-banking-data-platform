@@ -29,3 +29,31 @@ groups:
           severity: critical
         annotations:
           summary: "Spark Structured Streaming micro-batch failure detected"
+      - alert: KafkaDataGapDetected
+        expr: increase(banking_data_gap_detected_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Potential Kafka offset gap detected while failOnDataLoss is monitored"
+      - alert: DataFreshnessSLABreach
+        expr: banking_data_freshness_lag_seconds > 300
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pipeline freshness lag exceeded 5-minute SLA threshold"
+      - alert: ReconciliationDiscrepancy
+        expr: increase(banking_reconciliation_exceptions_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Double-entry ledger vs warehouse reconciliation exception detected"
+      - alert: GlueJobExecutionFailure
+        expr: increase(banking_glue_job_failures_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AWS Glue ETL job failure metric incremented"

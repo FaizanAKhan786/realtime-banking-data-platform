@@ -12,6 +12,11 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<PageId>("overview");
   const [darkMode, setDarkMode] = useState(false);
   const [executionMode, setExecutionMode] = useState("lightweight");
+  const [drillDown, setDrillDown] = useState<{
+    currency?: string;
+    status?: string;
+    transactionId?: string;
+  }>({});
 
   useEffect(() => {
     bankingApi
@@ -20,16 +25,30 @@ export const App: React.FC = () => {
       .catch(() => setExecutionMode("offline"));
   }, []);
 
+  const handleDrillDown = (target: { currency?: string; status?: string; transactionId?: string }) => {
+    setDrillDown(target);
+    setPage("transactions");
+  };
+
   return (
     <Layout
       activePage={page}
-      onSelectPage={setPage}
+      onSelectPage={(next) => {
+        setDrillDown({});
+        setPage(next);
+      }}
       darkMode={darkMode}
       onToggleDark={() => setDarkMode((d) => !d)}
       executionMode={executionMode}
     >
-      {page === "overview" && <OverviewPage />}
-      {page === "transactions" && <TransactionsPage />}
+      {page === "overview" && <OverviewPage onDrillDown={handleDrillDown} />}
+      {page === "transactions" && (
+        <TransactionsPage
+          initialCurrency={drillDown.currency}
+          initialStatus={drillDown.status}
+          initialTxId={drillDown.transactionId}
+        />
+      )}
       {page === "streaming" && <StreamingPage />}
       {page === "quality" && <DataQualityPage />}
       {page === "bi" && <BusinessIntelligencePage />}

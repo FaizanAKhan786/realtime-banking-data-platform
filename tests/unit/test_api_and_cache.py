@@ -64,6 +64,9 @@ def test_api_endpoints_auth_and_cache(tmp_path: Path, monkeypatch: pytest.Monkey
         "/api/v1/data-quality",
         "/api/v1/pipeline-status",
         "/api/v1/reconciliation",
+        "/api/v1/lineage",
+        "/api/v1/failure-recovery",
+        "/api/v1/analytics/account-reconciliation",
     ):
         resp = client.get(ep)
         assert resp.status_code == 200, f"Failed on {ep}: {resp.text}"
@@ -75,6 +78,20 @@ def test_api_endpoints_auth_and_cache(tmp_path: Path, monkeypatch: pytest.Monkey
     assert tx_list["items"][0]["masked_source_account"].startswith("****")
     detail = client.get(f"/api/v1/transactions/{tx_id}").json()
     assert len(detail["ledger_entries"]) == 2
+    assert len(detail["validation_checks"]) == 3
+    assert len(detail["lineage_path"]) == 4
+
+    from monitoring.cloudwatch import emit_cloudwatch_pipeline_metrics
+
+    emf = emit_cloudwatch_pipeline_metrics(
+        stage="silver",
+        freshness_lag_seconds=12.5,
+        records_processed=200,
+        failed_records=0,
+        estimated_cost_usd_per_million=0.45,
+    )
+    assert emf["sla_breached"] is False
+    assert emf["Stage"] == "silver"
     assert client.get("/api/v1/transactions/nonexistent-id").status_code == 404
     csv_resp = client.get("/api/v1/transactions/export/csv?limit=10")
     assert csv_resp.status_code == 200

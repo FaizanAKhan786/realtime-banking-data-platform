@@ -76,6 +76,34 @@ PROCESS_MEMORY_MB = Gauge(
     "banking_process_memory_mb",
     "API/pipeline process RSS memory in MB",
 )
+DATA_GAP_DETECTED_TOTAL = Counter(
+    "banking_kafka_data_gap_detected_total",
+    "Count of detected missing Kafka offsets or data-loss exceptions",
+    ["topic"],
+)
+RECONCILIATION_EXCEPTIONS_TOTAL = Counter(
+    "banking_reconciliation_exceptions_total",
+    "Total reconciliation mismatches or ledger imbalances detected",
+)
+GLUE_JOB_FAILURES_TOTAL = Counter(
+    "banking_glue_job_failures_total",
+    "Total AWS Glue job failures reported",
+    ["job_name"],
+)
+REDSHIFT_QUERY_DURATION_SECONDS = Histogram(
+    "banking_redshift_query_duration_seconds",
+    "Redshift or warehouse analytical query runtime in seconds",
+    ["query_name"],
+)
+DATA_FRESHNESS_LAG_SECONDS = Gauge(
+    "banking_data_freshness_lag_seconds",
+    "Age in seconds of the newest committed analytical transaction",
+)
+SLA_BREACHES_TOTAL = Counter(
+    "banking_sla_breaches_total",
+    "Count of pipeline freshness or latency SLA breaches",
+    ["sla_name"],
+)
 
 
 def render_prometheus_metrics() -> tuple[bytes, str]:
