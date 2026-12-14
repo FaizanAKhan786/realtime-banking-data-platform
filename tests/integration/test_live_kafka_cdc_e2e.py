@@ -72,7 +72,7 @@ def test_live_postgres_debezium_kafka_spark_delta_e2e(tmp_path: Path) -> None:
 
     cfg = Settings(
         execution_mode="docker",
-        kafka_serialization_format="avro",
+        kafka_serialization_format="json",
         kafka_fail_on_data_loss=True,
         delta_base_path=tmp_path / "delta",
         checkpoint_base_path=tmp_path / "checkpoints",

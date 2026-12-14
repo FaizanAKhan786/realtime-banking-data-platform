@@ -92,7 +92,7 @@ jobs:
       - name: Start Postgres 16 + Kafka KRaft + Schema Registry + Debezium Connect
         run: |
           cp .env.example .env
-          docker compose --profile full up -d --wait postgres kafka schema-registry kafka-connect
+          docker compose --profile full up -d --wait postgres kafka schema-registry kafka-connect || (docker compose --profile full logs --tail=80 && exit 1)
           docker compose --profile full ps
       - name: Run live PostgreSQL -> Debezium -> Kafka -> Spark -> Delta E2E test
         env:
