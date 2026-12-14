@@ -11,11 +11,11 @@ variable "subnet_ids" {
 }
 
 resource "aws_redshiftserverless_namespace" "banking" {
-  count               = var.enabled ? 1 : 0
-  namespace_name      = "${var.project_prefix}-${var.environment}-rs-ns"
-  db_name             = "banking_dw"
+  count                = var.enabled ? 1 : 0
+  namespace_name       = "${var.project_prefix}-${var.environment}-rs-ns"
+  db_name              = "banking_dw"
   default_iam_role_arn = var.role_arn
-  iam_roles           = [var.role_arn]
+  iam_roles            = [var.role_arn]
 }
 
 resource "aws_redshiftserverless_workgroup" "banking" {

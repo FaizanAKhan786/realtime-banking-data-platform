@@ -37,20 +37,20 @@ resource "aws_db_subnet_group" "rds" {
 }
 
 resource "aws_db_instance" "banking_oltp" {
-  count                  = var.enable_rds_instance && length(var.subnet_ids) >= 2 ? 1 : 0
-  identifier             = "${var.project_prefix}-${var.environment}-oltp"
-  engine                 = "postgres"
-  engine_version         = "16.4"
-  instance_class         = "db.t4g.micro"
-  allocated_storage      = 20
-  db_name                = "banking_oltp"
-  username               = "banking_admin"
+  count                       = var.enable_rds_instance && length(var.subnet_ids) >= 2 ? 1 : 0
+  identifier                  = "${var.project_prefix}-${var.environment}-oltp"
+  engine                      = "postgres"
+  engine_version              = "16.4"
+  instance_class              = "db.t4g.micro"
+  allocated_storage           = 20
+  db_name                     = "banking_oltp"
+  username                    = "banking_admin"
   manage_master_user_password = true
-  parameter_group_name   = aws_db_parameter_group.postgres_cdc.name
-  db_subnet_group_name   = aws_db_subnet_group.rds[0].name
-  vpc_security_group_ids = var.security_group_ids
-  skip_final_snapshot    = true
-  storage_encrypted      = true
+  parameter_group_name        = aws_db_parameter_group.postgres_cdc.name
+  db_subnet_group_name        = aws_db_subnet_group.rds[0].name
+  vpc_security_group_ids      = var.security_group_ids
+  skip_final_snapshot         = true
+  storage_encrypted           = true
 }
 
 output "parameter_group_name" {

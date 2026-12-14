@@ -92,9 +92,8 @@ jobs:
       - name: Start Postgres 16 + Kafka KRaft + Schema Registry + Debezium Connect
         run: |
           cp .env.example .env
-          docker compose --profile streaming up -d
-          sleep 30
-          docker compose --profile streaming ps
+          docker compose --profile full up -d --wait postgres kafka schema-registry kafka-connect
+          docker compose --profile full ps
       - name: Run live PostgreSQL -> Debezium -> Kafka -> Spark -> Delta E2E test
         env:
           ENABLE_LIVE_KAFKA_CDC: "true"
@@ -108,7 +107,7 @@ jobs:
       - name: Tear down streaming stack
         if: always()
         run: |
-          docker compose --profile streaming down -v
+          docker compose --profile full down -v
 
   aws-authorized-validation:
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.run_cloud_validation == 'true'
