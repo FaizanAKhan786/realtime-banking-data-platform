@@ -2,14 +2,15 @@
 
 All notable changes to the **Real-Time Banking Transaction Processing & CDC Platform** are documented in this file.
 
+## [1.1.0] - 2026-12-14 (AWS Data Platform Upgrade)
+### Added
+- **Streaming & CDC Hardening**: Confluent Avro `v1`/`v2` and explicit JSON contract decoding (`decode_kafka_stream_values`), tombstone handling, `failOnDataLoss=true` gap alerting (`DATA_GAP_DETECTED_TOTAL`), atomic Bronze crash-and-replay verification (`simulate_crash_after_bronze` + `replay_bronze_to_silver`), and live PostgreSQL -> Debezium -> Kafka -> Spark -> Delta E2E harness (`tests/integration/test_live_kafka_cdc_e2e.py`).
+- **AWS Lakehouse & Glue**: Consistent Delta `_delta_log` -> Redshift `COPY MANIFEST` exporter (`storage/delta/manifest_exporter.py`), isolated Apache Iceberg v2 snapshot demo (`storage/iceberg_demo.py`), 8 Glue PySpark ETL jobs (`aws/glue/jobs/`) sharing core transformations, and Glue catalog/crawler/workflow config (`aws/glue/catalog_and_workflows.yaml`).
+- **Redshift, Athena & dbt Warehouse**: Redshift Serverless schemas, manifest COPY/MERGE, materialized views (`warehouse/redshift/`), 5 Athena queries (`analytics/athena/`), and a 26-model `dbt_project/` (`snap_customers` SCD2, incremental `fct_transactions`, 37 data & double-entry ledger tests).
+- **Analytics, DQ, Governance & Orchestration**: Expanded SQL suite from 32 to **54 queries** + known-balance regression tests + Power BI DAX measures; expanded DQ framework from 35 to **52 rules** + synthetic Lake Formation RBAC & YAML contracts (`quality/governance.py`); fixed synthetic `opened_at`/`disbursed_at` timestamps; added end-to-end Airflow DAG execution tests, MWAA configs (`aws/mwaa/`), and idempotent EventBridge/SQS/Lambda/Step Functions (`aws/event_driven/`).
+- **Infrastructure, Observability & UI**: Modularized Terraform across **12 modules** (`infrastructure/terraform/modules/*`) with `enabled = false` cost defaults and budget alerts; added CloudWatch EMF instrumentation, Prometheus SLA/data-gap/Glue alerts, FastAPI lineage/failure-recovery/account-reconciliation endpoints, and React UI aggregate-to-transaction drill-down with validation & lineage drawer.
+- **Documentation & Benchmarks**: Re-ran 10K/100K/1M benchmarks with `psutil` CPU/memory/disk, 100-iteration P50/P95/P99, and separated Spark cold vs warm runs; added `redshift-optimization.md`, `data-dictionary.md`, `governance.md`, `cost-and-cleanup.md`, updated `INTERVIEW_PREPARATION.md` (90 Q&A + live demo script + real failures encountered) and `RESUME_BULLETS.md` (5 bullets + skills matrix).
+
 ## [1.0.0] - 2026-12-13
 ### Added
-- 13-table normalized PostgreSQL 16 banking schema with monthly range partitioning, composite/partial/BRIN indexes, Alembic migrations, `REPLICA IDENTITY FULL`, `banking_cdc_pub` logical replication, and `NUMERIC(18,4)` double-entry `LedgerService` with idempotency keys.
-- Deterministic Faker-based synthetic banking generator (`generators/cli.py`, `generators/stream.py`) supporting 10K to 50M profiles, 7 currencies (`QAR, AED, SAR, INR, USD, EUR, GBP`), realistic temporal/salary cycles, and controlled anomalies.
-- Debezium PostgreSQL connector config, Kafka KRaft 10-topic topology, Confluent-framed Avro `v1`/`v2` schemas with `BACKWARD` compatibility verification, delete tombstones, and LSN offset checkpointing.
-- Spark Structured Streaming `3.5.3` + Delta Lake `3.2.1` Medallion pipeline (`Bronze -> Silver MERGE INTO -> Gold` tumbling/sliding windows) with out-of-order LSN guard, DLQ quarantine, and Time Travel.
-- ClickHouse `ReplacingMergeTree` + Materialized Views DDL, DuckDB local analytical warehouse, Star Schema (`SCD1` + `SCD2`), 32 analytical SQL queries, and `EXPLAIN ANALYZE` optimization benchmarks.
-- 35-rule Data Quality & Governance framework with quarantine, lineage, PII masking verification, and source-to-target reconciliation.
-- 8 Apache Airflow DAGs, FastAPI REST + WebSocket/SSE service, Redis cache-aside with in-memory fallback, Prometheus `/metrics` & alert rules, and 4 provisioned Grafana JSON dashboards.
-- 6-page React 18 + TypeScript + Tailwind + Recharts + Lucide dashboard visually verified against live FastAPI data.
-- Multi-profile `docker-compose.yml`, optional AWS Terraform IaC, one-command PowerShell & Linux scripts, GitHub Actions lightweight & integration CI workflows, 15 technical docs, 6 interview prep docs (78 Q&A), and multi-scale benchmark reports.
+- Initial 13-table PostgreSQL ledger, Faker generator, Debezium/Kafka KRaft/Spark Structured Streaming pipeline, Delta/ClickHouse/DuckDB/Redis layers, 32 SQL queries, 35 DQ rules, 8 Airflow DAGs, FastAPI, 6-page React UI, monitoring, benchmarks, docs, and dual CI workflows.

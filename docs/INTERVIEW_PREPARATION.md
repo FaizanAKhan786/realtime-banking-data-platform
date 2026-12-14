@@ -1,6 +1,6 @@
-# Technical Interview Preparation — 78 Questions & Answers
+# Technical Interview Preparation — 90 Questions & Answers, Live Demo & Architecture Deep Dive
 
-All answers below reference the exact design and code implemented in `realtime-banking-data-platform`.
+All answers below reference the exact design, code, and measured runs in `realtime-banking-data-platform` (`dbt_project/`, `aws/`, `spark_jobs/`, `quality/`, `infrastructure/terraform/`). Each major topic pairs a concise 30-second elevator answer with deep implementation mechanics.
 
 ## Section A: Kafka, Partitioning, Consumer Groups & Offsets (Q1–Q12)
 **Q1. Why does this platform use Kafka in KRaft mode instead of ZooKeeper?**
@@ -167,13 +167,13 @@ Short configurable TTL (`REDIS_TTL_SECONDS=60`) plus prefix invalidation (`inval
 
 ## Section E: Data Quality, Airflow, Monitoring, Recovery & System Ops (Q54–Q78)
 **Q54. How is your Data Quality Score calculated?**
-`0.70 * (rules_passed / total_rules * 100) + 0.30 * avg(rule_record_pass_rate)`, combining binary rule SLA compliance with record-level pass rate across all 35 rules.
+`0.70 * (rules_passed / total_rules * 100) + 0.30 * avg(rule_record_pass_rate)`, combining binary rule SLA compliance with record-level pass rate across all **52 rules** (`quality/framework.py`).
 
-**Q55. Give examples of financial & governance rules in your 35-rule suite.**
-`DQ-025` verifies `SUM(DEBIT) == SUM(CREDIT)` per transaction; `DQ-026` verifies >= 2 ledger entries per transaction; `DQ-033`/`DQ-034` enforce masked national IDs (`****`) and masked card PANs (`XXXX`).
+**Q55. Give examples of financial & governance rules in your 52-rule suite.**
+`DQ-025` verifies `SUM(DEBIT) == SUM(CREDIT)` per transaction; `DQ-026` verifies >= 2 ledger entries per transaction; `DQ-033`/`DQ-034` enforce masked national IDs (`****`) and masked card PANs (`XXXX`); `DQ-037`/`DQ-038` verify payment/settlement timestamps occur after loan disbursement and account opening; `DQ-040`/`DQ-043` enforce balance bounds and loan payment arithmetic.
 
 **Q56. How does quarantine reprocessing avoid infinite loops?**
-Quarantined records in `quarantined_transactions.jsonl` undergo deterministic remediation (`reprocess_quarantined_records`) and are re-evaluated by the same 35-rule validator; unrecoverable rows stay in a separate post-reprocess quarantine rather than looping indefinitely.
+Quarantined records in `quarantined_transactions.jsonl` undergo deterministic remediation (`reprocess_quarantined_records`) and are re-evaluated by the same 52-rule validator; unrecoverable rows stay in a separate post-reprocess quarantine rather than looping indefinitely.
 
 **Q57. Why keep Spark Structured Streaming outside Apache Airflow?**
 Airflow is a batch DAG orchestrator optimized for cron/interval workflows, not sub-second continuous streams. Running streaming externally and using Airflow for hourly/daily reconciliation, SCD sync, DQ sweeps, and Delta maintenance keeps both systems reliable.
@@ -238,5 +238,64 @@ In PostgreSQL, `_lock_account()` executes `SELECT ... FOR UPDATE`, serializing c
 **Q77. Why use `uuid5` deterministic IDs in the synthetic generator?**
 `uuid5` produces stable, reproducible UUIDs for `seed=42`, allowing deterministic diffing across benchmark runs and idempotent re-seeding without duplicate primary key errors.
 
-**Q78. What would you improve next in v2.0?**
-Add real-time Flink/Spark CEP fraud scoring rules, OpenTelemetry distributed tracing across FastAPI -> Kafka -> Spark, and Kubernetes Helm charts with Strimzi Kafka Operator.
+**Q78. Why did you replace `failOnDataLoss=false` with configurable `failOnDataLoss=true` on the Kafka financial stream?**
+- *Short answer*: Banking ledgers cannot silently skip lost Kafka offsets when retention expires.
+- *Detailed explanation*: `config/settings.py` defaults `kafka_fail_on_data_loss=True`, and `spark_jobs/streaming/pipeline.py` increments `banking_kafka_data_gap_detected_total` (`HighKafkaDataGapDetected` Prometheus alert) whenever an offset gap occurs, forcing controlled Bronze/snapshot replay instead of silent financial undercounting.
+
+## Section F: AWS Lakehouse, Glue, Redshift, dbt & Real-World Failures (Q79–Q90)
+
+**Q79. Why shouldn't Amazon Redshift `COPY` point directly to an S3 Delta Lake folder?**
+- *Short answer*: Raw S3 folders hold uncommitted, superseded, or logically deleted Parquet files from `MERGE INTO` / `OPTIMIZE` prior to `VACUUM`.
+- *Detailed explanation*: Reading raw files directly would double-count updated transactions. `storage/delta/manifest_exporter.py` parses `_delta_log/*.json` (`add` minus `remove` actions) at an exact `versionAsOf` snapshot, checks row count and exact `Decimal` USD total, and publishes an atomic Redshift `COPY MANIFEST` JSON (`warehouse/redshift/02_copy_and_merge.sql`).
+
+**Q80. How do `dbt` models maintain local DuckDB parity with Amazon Redshift Serverless?**
+`dbt_project/` defines database-agnostic SQL using macros in `macros/money_precision.sql` and `macros/as_of_join.sql` (`SHA2` on Redshift vs `SHA256` on DuckDB, `TO_CHAR` vs `STRFTIME`), enabling all 26 models (14 tables, 11 views, incremental `fct_transactions`), `snap_customers` SCD Type 2 snapshots, and 37 schema/ledger data tests to execute locally on DuckDB (`dbt run && dbt test`) and parse cleanly targeting `dbt-redshift`.
+
+**Q81. How does your event-driven AWS Lambda + SQS + Step Functions pipeline avoid duplicating scheduled Airflow/MWAA work?**
+- *Short answer*: Clear S3 prefix ownership plus persistent idempotency locking (`IdempotencyRegistry`).
+- *Detailed explanation*: `aws/event_driven/lambda_handler.py` only claims EventBridge S3 ObjectCreated notifications under `raw/` and `bronze/`, returning `batchItemFailures` to SQS DLQ on downstream failure and ignoring `gold/` or `redshift_staging/` paths owned by scheduled Airflow/MWAA DAGs.
+
+**Q82. Explain `DISTKEY`, `COMPOUND SORTKEY`, and when to choose `DISTSTYLE AUTO` in Redshift.**
+`dw_banking.fact_transactions` uses `DISTKEY(customer_id)` (co-locating joins with `dim_customer`) and `COMPOUND SORTKEY(event_date, currency, status)` for zone-map pruning (`docs/redshift-optimization.md`). `DISTSTYLE AUTO` is preferable when workloads evolve rapidly without a fixed dominant join key.
+
+**Q83. How does AWS Lake Formation governance protect PII in your synthetic lakehouse?**
+`quality/governance.py` models row-level country predicates (`country = 'Qatar'` / `'UAE'`) paired with column-level masking (`email`, `phone`, `source_account_id` masked) and column denial (`role_bi_viewer` denied `national_id_masked`), verifiable offline before Terraform deployment (`tests/unit/test_governance_and_aws_artifacts.py`).
+
+**Q84. How do you reuse PySpark transformation logic between streaming and AWS Glue without mocking cloud execution?**
+Core logic lives in `spark_jobs/transformations/cdc_processor.py` (`validate_and_split_transactions`, `deduplicate_latest_cdc`, `compute_comprehensive_gold_metrics`). The 8 jobs in `aws/glue/jobs/` wrap that shared module via `aws/glue/common.py` (`awsglue.Job` when on AWS Glue 4.0, or `local_pyspark_validation` fallback when validating offline).
+
+**Q85. How did your Iceberg compatibility demo avoid breaking Delta Lake?**
+`storage/iceberg_demo.py` reads committed Parquet data into an isolated `iceberg/` path (`v1.metadata.json` + Zstd Parquet + manifest summary), demonstrating catalog metadata interchangeability without touching `_delta_log/`.
+
+**Q86. Why keep all expensive Terraform AWS modules (`MSK`, `RDS`, `EMR`, `Redshift`, `MWAA`) disabled by default?**
+Prevents accidental cloud billing in portfolio/CI checkouts (`infrastructure/terraform/variables.tf` sets `enabled = false` and dev budgets cap at `$50/month`), while still passing `terraform fmt` and offline `terraform validate` in GitHub Actions.
+
+**Q87. What happens to `fct_transactions` during incremental runs in dbt if a late transaction update arrives?**
+`fct_transactions.sql` uses `materialized='incremental'`, `unique_key='transaction_id'`, and `incremental_strategy='delete+insert'`, deleting old versions by key and inserting the newly reconciled row alongside `int_customer_as_of_attributes` (point-in-time SCD2 join).
+
+**Q88. How do your drill-down UI views trace an aggregate metric back to ledger verification?**
+Clicking any Currency card or Recent Transaction on `OverviewPage` navigates to `TransactionsPage` filtered or focused on `transaction_id`, calling `GET /api/v1/transactions/{id}` which returns masked accounts, balanced `DEBIT/CREDIT` legs, `status_history`, per-transaction `validation_checks`, and end-to-end `lineage_path`.
+
+**Q89. How do you detect and prevent schema drift between Debezium producers and consumers?**
+Confluent Schema Registry enforces `BACKWARD` compatibility (`transaction_cdc_v1.avsc` -> `v2.avsc`), `validate_json_cdc_contract()` explicitly validates JSON mode envelopes, and `quality/contracts/transactions_contract_v2.yaml` guards allowed currency enums and decimal constraints.
+
+**Q90. Summarize the AWS Glue CloudWatch EMF and Prometheus SLA instrumentation.**
+`monitoring/cloudwatch.py` emits AWS CloudWatch Embedded Metric Format (EMF) structured JSON (host CPU, RSS memory, freshness lag, records processed, SLA breach flags) while updating `banking_data_freshness_lag_seconds`, `banking_sla_breaches_total`, and `banking_process_memory_mb` scraped by Prometheus (`alert_rules.yml`).
+
+---
+
+## Live 5-Minute Recruiter & Technical Interview Demo Script
+1. **Architecture Walkthrough (45s)**: Show `README.md` / `docs/architecture.md` diagram explaining PostgreSQL WAL -> Debezium -> Kafka -> Spark Bronze/Silver/Gold -> Delta/DuckDB/ClickHouse + AWS reference path (`RDS -> MSK -> EMR -> S3/Glue -> Redshift/dbt`).
+2. **Data Integrity Proof (60s)**: Run deterministic generator & show `test_money_rejects_floats_and_unbalanced_entries` + `dbt test` (`assert_double_entry_ledger_balanced`).
+3. **CDC Crash & Recovery Proof (60s)**: Explain `process_cdc_microbatch` crash-between-Bronze-and-Silver recovery (`tests/unit/test_kafka_decoder_and_sink_recovery.py`) showing 15 raw Bronze rows deduplicated cleanly to 5 Silver rows.
+4. **Live UI & Drill-Down (90s)**: Open React Dashboard (`http://localhost:5173`), click a Currency card (`QAR`) or Recent Transaction, open the Drawer showing balanced `DEBIT/CREDIT` entries, DQ checks, and 4-hop lineage, then inspect Data Quality (52 rules) & Infrastructure recovery status.
+5. **Performance & Cost Tradeoffs (45s)**: Contrast Spark cold start vs warm micro-batch throughput, raw scan vs pre-aggregated summary query speedup (`benchmarks/results/`), and serverless auto-stop cost guardrails.
+
+## Architecture Tradeoffs, Real Failures Encountered & Scaling Decisions
+- **Failures Actually Encountered & Fixed During Implementation**:
+  1. **Windows PySpark `PythonRunner` socket crash**: `spark.createDataFrame(...)` inside Python tests crashed worker processes on Windows/Python 3.12 (`EOFException`), resolved by exporting `PYSPARK_PYTHON`/`PYSPARK_DRIVER_PYTHON` to `sys.executable` in `Settings.configure_spark_env()` and preferring JVM-native `spark.read.text` / `spark.read.parquet` readers.
+  2. **`DQ-037` / `DQ-038` Temporal Integrity Catch**: Expanding the DQ suite to 52 rules immediately surfaced `9,461` transactions whose `event_time` preceded `accounts.opened_at` and `384` `loan_payments` before `loans.disbursed_at` because synthetic generator used `anchor_time` instead of `anchor_time - 365 days` for account opening and loan origination. Fixed root cause in `generators/engine.py`.
+  3. **`dbt` Snapshot Ref Ordering & Redshift Offline Compilation**: `snap_customers` initially used `ref('stg_customers')` (causing a failure before the first `dbt run`), fixed by pointing `snap_customers` directly at `source('banking_raw', 'customers')`; and `dbt compile --target redshift` failed offline due to `is_incremental()` TCP introspection, resolved cleanly with `dbt parse --target redshift` in CI.
+  4. **Prometheus Gauge Label Mismatch**: `monitoring/cloudwatch.py` initially called `.labels(layer=...)` on unlabelled `DATA_FRESHNESS_LAG_SECONDS` (`ValueError`), caught cleanly by `test_api_and_cache.py`.
+  5. **Docker Virtualization Blocked Locally**: Windows host lacked nested virtualization (`hasNoVirtualization: true`), handled via 3-mode isolation (`lightweight` local Spark+DuckDB+dbt, Docker Compose `streaming` profile, and Ubuntu GitHub Actions live container CI).
+- **Scaling Decisions**: Scale Kafka partitions proportionally by `customer_id` key, tune `spark.sql.shuffle.partitions` + `maxOffsetsPerTrigger`, compact Delta micro-batch files via `DAG 06`, and serve hot aggregates from Redis + Redshift materialized views (`mv_daily_currency_summary`).

@@ -11,8 +11,16 @@ flowchart LR
     CH --> REDIS["Redis 7.4 Cache\nTTL + Invalidation + Metrics"]
     REDIS --> API["FastAPI REST + WebSocket/SSE\nRate Limit + Auth + /metrics"]
     CH --> API
-    API --> UI["React + TypeScript Dashboard\n6 Enterprise Pages + Recharts"]
-    AIRFLOW["Apache Airflow 2.10\n8 Batch & Reconciliation DAGs"] --> CH
+    API --> UI["React + TypeScript Dashboard\n6 Enterprise Pages + Drill-Down + Lineage"]
+    AIRFLOW["Apache Airflow 2.10 / MWAA\n8 Batch & Reconciliation DAGs"] --> CH
     AIRFLOW --> SILVER
-    PROM["Prometheus + Alert Rules"] --> GRAF["Grafana\n4 Provisioned Dashboards"]
+    PROM["Prometheus + Alert Rules + CloudWatch EMF"] --> GRAF["Grafana\n4 Provisioned Dashboards"]
     API --> PROM
+
+    subgraph AWS ["AWS Production Reference Architecture (Terraform Modular, Opt-In Flags)"]
+        RDS["Amazon RDS PG 16\n(Logical WAL)"] --> MSK["Amazon MSK\n+ EventBridge/SQS/Lambda"]
+        MSK --> EMR["EMR Serverless\nSpark + Delta"]
+        EMR --> S3LAKE["S3 Bronze/Silver/Gold\n+ Glue Catalog + Lake Formation"]
+        S3LAKE --> GLUE["AWS Glue 4.0 ETL\n8 Reusable Jobs"]
+        GLUE --> REDSHIFT["Redshift Serverless\n+ Athena + dbt"]
+    end

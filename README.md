@@ -12,6 +12,8 @@
   <img src="https://img.shields.io/badge/Spark-3.5.3%20Streaming-E25A1C?logo=apachespark&logoColor=white" alt="Spark"/>
   <img src="https://img.shields.io/badge/Delta%20Lake-3.2.1-00ADD8" alt="Delta Lake"/>
   <img src="https://img.shields.io/badge/ClickHouse-24.8-FFCC01?logo=clickhouse&logoColor=black" alt="ClickHouse"/>
+  <img src="https://img.shields.io/badge/dbt--core-1.8.9-FF694B?logo=dbt&logoColor=white" alt="dbt"/>
+  <img src="https://img.shields.io/badge/AWS-Glue%20%7C%20Redshift%20%7C%20MSK-FF9900?logo=amazonaws&logoColor=white" alt="AWS"/>
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" alt="FastAPI"/>
   <img src="https://img.shields.io/badge/React-18%20TypeScript-61DAFB?logo=react&logoColor=black" alt="React"/>
 </p>
@@ -24,15 +26,15 @@
 
 Modern retail and corporate banks across GCC and global corridors require sub-second visibility into multi-currency payment flows (`QAR`, `AED`, `SAR`, `INR`, `USD`, `EUR`, `GBP`) without adding polling load to transactional OLTP ledgers.
 
-This platform solves that end-to-end by pairing a **13-table double-entry PostgreSQL 16 ledger** (`NUMERIC(18,4)` precision, idempotency keys, monthly range partitioning) with **Debezium `pgoutput` Change Data Capture**, **Apache Kafka (KRaft) + Avro Schema Registry**, **Spark Structured Streaming** into **Medallion Delta Lake (`Bronze -> Silver -> Gold`)**, **ClickHouse / DuckDB Star Schema (`SCD1` + `SCD2`)**, **Redis cache-aside**, **35 automated Data Quality rules**, **8 Apache Airflow DAGs**, **FastAPI**, a **6-page React TypeScript dashboard**, and **Prometheus + Grafana** observability.
+This platform solves that end-to-end across both local/Docker execution and modular AWS Lakehouse Infrastructure-as-Code by pairing a **13-table double-entry PostgreSQL 16 ledger** (`NUMERIC(18,4)` precision, idempotency keys, monthly range partitioning) with **Debezium `pgoutput` Change Data Capture**, **Apache Kafka (KRaft) + Avro Schema Registry**, **Spark Structured Streaming** into **Medallion Delta Lake (`Bronze -> Silver -> Gold`)**, **AWS Glue (8 jobs)**, **Amazon Redshift Serverless (`_delta_log` COPY Manifest)** + **`dbt-core` (`26` models, SCD1/SCD2)**, **Athena queries**, **ClickHouse / DuckDB Star Schema**, **Redis cache-aside**, **52 automated Data Quality rules + Lake Formation RBAC**, **8 Airflow/MWAA DAGs**, **EventBridge/SQS/Lambda/Step Functions**, **FastAPI**, a **6-page React TypeScript drill-down dashboard**, and **Prometheus + CloudWatch EMF + Grafana** observability.
 
 ## Actual Implementation & Verification Status
 
 | Execution Mode | Status | Notes |
 | --- | --- | --- |
-| **Lightweight Local Mode (Windows 11)** | **VERIFIED** | Native Python 3.12, Java 17, Hadoop 3.3.6, PySpark 3.5.3 + Delta Lake 3.2.1, SQLite/DuckDB, FastAPI, React + Vite UI (all 6 pages visually inspected), 14/14 pytest tests passing at 90% coverage, 10K/100K/1M benchmarks executed. |
-| **Full Docker Mode** | **CONFIGURED & VALIDATED** | `docker compose --profile full config --quiet` validated (`EXIT=0`). Local Docker Desktop engine on this host is blocked by `hasNoVirtualization: true`; containerized services execute in Linux Docker environments / GitHub Actions. |
-| **GitHub Actions CI/CD** | **CONFIGURED** | Split workflows: `ci-lightweight.yml` (Ruff, unit/recovery tests, Vite build, Compose check) and `ci-integration.yml` (Postgres 16, Redis, ClickHouse, Spark E2E). |
+| **Lightweight Local Mode (Windows 11)** | **VERIFIED** | Native Python 3.12, Java 17, Hadoop 3.3.6, PySpark 3.5.3 + Delta Lake 3.2.1, `dbt-core` 1.8.9 + `dbt-duckdb` 1.8.4 (26 models, 37 data tests, incremental + SCD2), FastAPI, React + Vite UI (all 6 pages + drill-down drawer visually verified), `24 passed, 2 skipped` pytest at **88% coverage**, 10K/100K/1M benchmarks executed. |
+| **Full Docker Mode** | **CONFIGURED & CI-TARGETED** | `docker compose --profile full config --quiet` validated (`EXIT=0`). Local Docker Desktop engine on this host is blocked by `hasNoVirtualization: true`; live multi-container Postgres/Kafka/Debezium/ClickHouse/Redis suites execute in Ubuntu GitHub Actions CI. |
+| **AWS Target Platform (`aws/`, `dbt/`, `infrastructure/terraform/`)** | **CONFIGURED + LOCALLY VALIDATED (CLOUD BLOCKED)** | 12 Terraform modules (all paid resources default `enabled = false`), 8 Glue PySpark jobs, Redshift DDL + `_delta_log` COPY Manifest exporter, Athena SQL, MWAA configs, and EventBridge/SQS/Lambda/Step Functions tested locally/offline + `dbt parse --target redshift`. Live AWS provisioning/Redshift runs require authorized cloud credentials. |
 
 ---
 
@@ -66,26 +68,28 @@ This platform solves that end-to-end by pairing a **13-table double-entry Postgr
 
 ```text
 realtime-banking-data-platform/
-├── .github/workflows/       # Split lightweight & containerized integration CI workflows
-├── airflow/dags/            # 8 Apache Airflow DAGs (reconciliation, backfill, DQ, DLQ, Delta, SCD2)
-├── analytics/               # Star Schema SCD1/SCD2 builder, 32 analytical SQL queries & views
-├── api/                     # FastAPI REST + WebSocket/SSE service, auth, rate limit, schemas
-├── benchmarks/              # Multi-scale load testing scripts, CSV/JSON results & charts
-├── config/                  # Pydantic v2 settings & structlog JSON logging + PII masking
+├── .github/workflows/       # Split lightweight (Ruff, dbt, Terraform, Vite) & live Docker CI workflows
+├── airflow/dags/            # 8 Apache Airflow / MWAA DAGs (all task callables executed in pytest)
+├── analytics/               # Star Schema SCD1/SCD2, 54 DuckDB SQL queries, 5 Athena SQLs, Power BI DAX
+├── api/                     # FastAPI REST + WebSocket/SSE, transaction lineage & validation drill-down
+├── aws/                     # 8 AWS Glue ETL jobs, MWAA configs, EventBridge/SQS/Lambda + Step Functions
+├── benchmarks/              # Multi-scale 10K/100K/1M scripts, CPU/RAM/P99 CSV/JSON & Spark cold/warm
+├── config/                  # Pydantic v2 settings (failOnDataLoss, Avro/JSON modes) & structlog PII masking
 ├── connectors/              # Debezium Postgres CDC config, Kafka KRaft topic admin & simulator
 ├── database/                # 13-table SQLAlchemy models, Alembic migrations, Postgres DDL & ledger
+├── dbt_project/             # 26 dbt models (staging, int, marts, SCD2 snap_customers, 37 data tests)
 ├── docker/                  # Dockerfiles (API, Spark, Frontend Nginx)
-├── docs/                    # 14 architecture/ops docs, 6 interview prep docs, diagrams, screenshots
-├── frontend/                # React 18 + TypeScript + Tailwind + Recharts + Lucide 6-page UI
+├── docs/                    # Architecture, Redshift opt, Governance, Data Dict, Cost/Cleanup, 90 Q&A
+├── frontend/                # React 18 + TypeScript + Tailwind + Recharts 6-page drill-down UI
 ├── generators/              # Deterministic Faker CLI & real-time CDC stream generator
-├── infrastructure/terraform/# Optional AWS RDS PG16 CDC, S3 Delta Lakehouse & ElastiCache IaC
-├── monitoring/              # Prometheus scrape/alert rules & 4 provisioned Grafana JSON dashboards
-├── quality/                 # 35-rule Data Quality framework, quarantine, lineage & reconciliation
+├── infrastructure/terraform/# 12 modular AWS Terraform modules (paid workloads default enabled=false)
+├── monitoring/              # Prometheus scrape/alerts, CloudWatch EMF logger & 4 Grafana JSONs
+├── quality/                 # 52-rule DQ framework, quarantine, YAML contracts & Lake Formation RBAC
 ├── schemas/                 # Avro v1/v2 schemas & BACKWARD compatibility checker
 ├── scripts/                 # One-command PowerShell (.ps1) & Linux (.sh) entrypoints
-├── spark_jobs/              # Spark Structured Streaming Bronze -> Silver MERGE -> Gold pipelines
-├── storage/                 # Delta Lake manager, ClickHouse DDL/client, DuckDB OLAP, Redis cache
-├── tests/                   # Unit, integration (Spark/Delta), recovery & E2E test suites
+├── spark_jobs/              # Spark Structured Streaming Bronze -> Silver MERGE -> Gold & Kafka decoding
+├── storage/                 # Delta Lake + Redshift manifest exporter, Iceberg demo, ClickHouse, DuckDB, Redis
+├── warehouse/redshift/      # Redshift Serverless schemas, manifest COPY+MERGE SQL & materialized views
 └── docker-compose.yml       # Multi-profile Compose (core, streaming, analytics, monitoring, full)
 ```
 
@@ -145,9 +149,9 @@ python -m generators.stream --rate 1000 --duration 300 --mode local
 - **Gold**: `15 minutes` watermarked 1-hour tumbling currency summaries and 5-minute/1-minute sliding channel metrics.
 - See [docs/spark-streaming.md](docs/spark-streaming.md).
 
-### 4. Data Quality & Advanced SQL Warehousing
-- **35 Automated DQ Rules** (`DQ-001`..`DQ-035`) with quarantine isolation, column lineage, PII masking audit, and Great Expectations suite export ([docs/data-quality.md](docs/data-quality.md)).
-- **32 Analytical SQL Queries** featuring recursive CTE calendar/hour spines, `ROW_NUMBER`/`RANK`/`DENSE_RANK`/`LAG`/`LEAD`/`NTILE`, cohort retention, and double-entry balance checks ([analytics/queries/01_analytical_queries.sql](analytics/queries/01_analytical_queries.sql)).
+### 4. Data Quality, Governance & Advanced SQL Warehousing
+- **52 Automated DQ Rules** (`DQ-001`..`DQ-052`) with quarantine isolation, YAML data contracts (`quality/contracts/transactions_contract_v2.yaml`), synthetic AWS Lake Formation RBAC row/column filtering, PII masking audit, and Great Expectations suite export ([docs/data-quality.md](docs/data-quality.md) · [docs/governance.md](docs/governance.md)).
+- **54 Analytical SQL Queries + 26 dbt Models**: Recursive CTE calendar/hour spines, `ROW_NUMBER`/`RANK`/`DENSE_RANK`/`LAG`/`LEAD`/`NTILE`, cohort retention, double-entry balance checks ([analytics/queries/01_analytical_queries.sql](analytics/queries/01_analytical_queries.sql) · [analytics/queries/02_warehouse_and_aws_queries.sql](analytics/queries/02_warehouse_and_aws_queries.sql) · [dbt_project/](dbt_project/dbt_project.yml) · [analytics/athena/01_athena_queries.sql](analytics/athena/01_athena_queries.sql)).
 
 ---
 
@@ -155,14 +159,15 @@ python -m generators.stream --rate 1000 --duration 300 --mode local
 
 Full details in [docs/performance-report.md](docs/performance-report.md) and [docs/failure-recovery.md](docs/failure-recovery.md).
 
-| Scale (Transactions) | Gen Rate (EPS) | OLAP Load (s) | Raw Scan -> Pre-Aggregated | Speedup | Uncached P95 -> Cached P95 | DQ Score |
+| Scale (Transactions) | Gen Rate (EPS) | OLAP Load (s) | Raw Scan -> Pre-Aggregated | Speedup | Uncached P95 -> Cached P95 | DQ Score (52 Rules) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **10,000** | `5,656.11` | `0.614s` | `7.475 ms` → `2.167 ms` | **3.45x** | `15.492 ms` → `0.053 ms` | `100.0%` |
-| **100,000** | `10,359.47` | `2.312s` | `28.613 ms` → `2.271 ms` | **12.60x** | `18.913 ms` → `0.055 ms` | `100.0%` |
-| **1,000,000** | `11,668.34` | `13.601s` | `113.450 ms` → `2.629 ms` | **43.15x** | `31.555 ms` → `0.125 ms` | `100.0%` |
+| **10,000** | `3,894.08` | `0.826s` | `18.605 ms` → `4.058 ms` | **4.58x** | `18.911 ms` → `0.091 ms` | `100.0%` |
+| **100,000** | `8,220.98` | `2.806s` | `30.973 ms` → `2.679 ms` | **11.56x** | `35.518 ms` → `0.094 ms` | `100.0%` |
+| **1,000,000** | `10,725.01` | `506.932s` | `351.899 ms` → `8.572 ms` | **41.05x** | `224.272 ms` → `0.331 ms` | `100.0%` |
 
-- **Stream Emitter Throughput**: `13,752.25 EPS` (local Debezium CDC envelope stream).
-- **Single-Node Windows Cold-Start Spark Micro-Batch**: `122.05 EPS` (`40.97s` for 5,000 rows including JVM cold boot and full Gold overwrite; scaling beyond 5,000 EPS requires persistent cluster executors and incremental Gold merges).
+- **Stream Emitter Throughput**: `5,724.94 EPS` (local Debezium CDC envelope stream).
+- **Single-Node Windows Spark Micro-Batch (5,000 rows)**: `62.81 EPS` cold start (`79.61s` including JVM boot) / `161.4 EPS` warm micro-batch (`30.98s` reusing active `SparkSession`); scaling past `5,000 EPS` requires persistent cluster executors and partitioned incremental Gold merges.
+- **Modeled AWS Unit Cost Assumption (Not Measured Live)**: `~$0.42 / 1M events` (`me-central-1` EMR Serverless + S3 + MSK Serverless assumption, see [docs/cost-and-cleanup.md](docs/cost-and-cleanup.md)).
 
 ---
 
@@ -170,15 +175,16 @@ Full details in [docs/performance-report.md](docs/performance-report.md) and [do
 ```powershell
 .\scripts\test.ps1
 ```
-- **Ruff**: `All checks passed! 73 files already formatted`
-- **Pytest**: `14 passed` (unit, recovery, API, 35 DQ rules, 32 SQL queries, SCD1/SCD2, Spark Structured Streaming + Delta Lake E2E) with **90% Python code coverage**
+- **Ruff**: `All checks passed! 98 files already formatted`
+- **Pytest**: `24 passed, 2 skipped` (`test_live_postgres_debezium_kafka_spark_delta_e2e` & `test_live_postgres_redis_and_clickhouse_containers` gated for Docker/CI) with **88% Python code coverage** (`2701` statements)
+- **dbt**: `dbt snapshot` (`1/1 PASS`), `dbt run` (`26/26 PASS` + incremental second run), `dbt test` (`37/37 PASS`), `dbt parse --target redshift` (`EXIT=0`)
 - **Frontend**: `vitest run` (`1 passed`), `tsc -b && vite build` (`0` errors)
 
 ---
 
 ## Documentation & Interview Prep
-- **Technical Docs**: [Architecture](docs/architecture.md) · [Database Design](docs/database-design.md) · [CDC](docs/cdc-implementation.md) · [Kafka](docs/kafka-design.md) · [Spark Streaming](docs/spark-streaming.md) · [Data Modeling](docs/data-modeling.md) · [Data Quality](docs/data-quality.md) · [Performance](docs/performance-report.md) · [Failure Recovery](docs/failure-recovery.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) · [Demo Guide](docs/demo-guide.md) · [API Docs](docs/api-documentation.md) · [ADRs](docs/architecture-decisions.md) · [Compatibility](docs/dependency-compatibility.md)
-- **Interview Preparation**: [78 Technical Q&A](docs/interview-preparation.md) · [System Design Explanation](docs/system-design-explanation.md) · [Walkthrough Scripts](docs/project-walkthrough.md) · [Technical Decisions](docs/technical-decisions.md) · [Learning Notes](docs/learning-notes.md) · [Resume Bullets](docs/resume-bullets.md)
+- **Technical Docs**: [Architecture](docs/architecture.md) · [Database Design](docs/database-design.md) · [CDC](docs/cdc-implementation.md) · [Kafka](docs/kafka-design.md) · [Spark Streaming](docs/spark-streaming.md) · [Data Modeling](docs/data-modeling.md) · [Redshift Optimization](docs/redshift-optimization.md) · [Governance](docs/governance.md) · [Data Dictionary](docs/data-dictionary.md) · [Cost & Cleanup](docs/cost-and-cleanup.md) · [Data Quality](docs/data-quality.md) · [Performance](docs/performance-report.md) · [Failure Recovery](docs/failure-recovery.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) · [Demo Guide](docs/demo-guide.md) · [API Docs](docs/api-documentation.md) · [ADRs](docs/architecture-decisions.md) · [Compatibility](docs/dependency-compatibility.md)
+- **Interview Preparation**: [90 Technical Q&A + Live Demo Script](docs/INTERVIEW_PREPARATION.md) · [System Design Explanation](docs/system-design-explanation.md) · [Walkthrough Scripts](docs/project-walkthrough.md) · [Technical Decisions](docs/technical-decisions.md) · [Learning Notes](docs/learning-notes.md) · [Resume Bullets & Skills Matrix](docs/RESUME_BULLETS.md)
 
 ## Known Limitations & Future Improvements
 - **Local Windows Docker Virtualization**: Local Linux containers cannot boot on hosts with CPU virtualization disabled (`hasNoVirtualization: true`); live multi-container Postgres/Kafka/Debezium/ClickHouse orchestration runs in Linux Docker hosts and GitHub Actions CI.
