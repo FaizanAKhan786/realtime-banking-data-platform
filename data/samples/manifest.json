@@ -1,19 +1,19 @@
 {
   "seed": 42,
   "profile": {
-    "name": "development",
+    "name": "custom",
     "transactions": 10000,
-    "customers": 1000,
-    "accounts": 2500,
-    "merchants": 250,
-    "branches": 20,
-    "cards": 1200,
-    "loans": 500,
-    "beneficiaries": 1500
+    "customers": 1584,
+    "accounts": 3962,
+    "merchants": 447,
+    "branches": 31,
+    "cards": 1584,
+    "loans": 792,
+    "beneficiaries": 1901
   },
-  "generated_at": "2026-12-12T21:39:48.732480Z",
-  "elapsed_seconds": 1.897,
-  "records_per_second": 5271.48,
+  "generated_at": "2026-12-13T21:05:59.270765Z",
+  "elapsed_seconds": 3.929,
+  "records_per_second": 2545.18,
   "anomaly_counts": {
     "duplicate": 10,
     "late_arriving": 10,

@@ -1,0 +1,49 @@
+contract_version: "2.0"
+dataset: "banking.silver.transactions"
+owner:
+  domain: "retail_and_corporate_payments"
+  steward_team: "data-platform-governance@synthetic-bank.local"
+  sla_freshness_minutes: 5
+storage:
+  s3_prefix: "s3://realtime-banking-lakehouse-dev/silver/transactions/"
+  format: "delta"
+  kms_encryption: "alias/banking-lakehouse-cmk"
+schema:
+  - name: transaction_id
+    type: string
+    nullable: false
+    classification: internal_id
+  - name: customer_id
+    type: string
+    nullable: false
+    classification: confidential_fk
+  - name: source_account_id
+    type: string
+    nullable: false
+    classification: pii_account_masked
+  - name: currency
+    type: string
+    nullable: false
+    allowed_values: ["QAR", "AED", "SAR", "INR", "USD", "EUR", "GBP"]
+  - name: amount
+    type: decimal(18,4)
+    nullable: false
+    min_exclusive: 0
+  - name: usd_equivalent_amount
+    type: decimal(18,4)
+    nullable: false
+    min_exclusive: 0
+  - name: status
+    type: string
+    nullable: false
+    allowed_values: ["pending", "authorized", "settled", "failed", "reversed", "refunded"]
+lake_formation_policies:
+  regional_analyst_qa:
+    row_filter: "country = 'Qatar'"
+    masked_columns: ["email", "phone", "national_id_masked", "source_account_id"]
+  regional_analyst_ae:
+    row_filter: "country = 'UAE'"
+    masked_columns: ["email", "phone", "national_id_masked", "source_account_id"]
+  compliance_auditor:
+    row_filter: "1=1"
+    masked_columns: []

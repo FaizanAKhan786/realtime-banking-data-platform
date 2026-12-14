@@ -351,15 +351,171 @@ def build_35_banking_rules() -> list[QualityRule]:
     ]
 
 
-class DataQualityEngine:
-    """Executes the 35 banking DQ rules, quarantines invalid rows, and records history."""
+def build_extended_banking_rules() -> list[QualityRule]:
+    """Return 17 extended banking rules (DQ-036..DQ-052) for AWS/warehouse governance & reconciliation."""
+    return [
+        # 36-39: Temporal Consistency & Freshness
+        QualityRule(
+            "DQ-036",
+            "tx_created_before_updated",
+            "temporal_consistency",
+            "HIGH",
+            "transactions.created_at must not exceed updated_at",
+            "SELECT COUNT(*) FROM transactions WHERE CAST(created_at AS TIMESTAMPTZ) > CAST(updated_at AS TIMESTAMPTZ) + INTERVAL '1 second'",
+        ),
+        QualityRule(
+            "DQ-037",
+            "loan_payment_after_disbursement",
+            "temporal_consistency",
+            "HIGH",
+            "loan_payments.paid_at must be on or after loans.disbursed_at",
+            "SELECT COUNT(*) FROM loan_payments lp JOIN loans l ON lp.loan_id = l.loan_id WHERE CAST(lp.paid_at AS TIMESTAMPTZ) < CAST(l.disbursed_at AS TIMESTAMPTZ)",
+        ),
+        QualityRule(
+            "DQ-038",
+            "tx_after_account_opened",
+            "temporal_consistency",
+            "HIGH",
+            "transaction event_time must not precede account opened_at by more than 1 day",
+            "SELECT COUNT(*) FROM transactions t JOIN accounts a ON t.source_account_id = a.account_id WHERE CAST(t.event_time AS TIMESTAMPTZ) < CAST(a.opened_at AS TIMESTAMPTZ) - INTERVAL '1 day'",
+        ),
+        QualityRule(
+            "DQ-039",
+            "tx_table_non_empty_freshness",
+            "freshness_sla",
+            "CRITICAL",
+            "transactions dataset must contain at least 1 active record (volume & freshness guard)",
+            "SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM transactions",
+        ),
+        # 40-44: Ledger & Monetary Precision Guarantees
+        QualityRule(
+            "DQ-040",
+            "account_available_lte_current",
+            "monetary_validation",
+            "HIGH",
+            "available_balance must never exceed current_balance",
+            "SELECT COUNT(*) FROM accounts WHERE CAST(available_balance AS DECIMAL(18,4)) > CAST(current_balance AS DECIMAL(18,4))",
+        ),
+        QualityRule(
+            "DQ-041",
+            "fee_not_exceeds_gross_amount",
+            "monetary_validation",
+            "HIGH",
+            "fee_amount must not exceed gross transaction amount",
+            "SELECT COUNT(*) FROM transactions WHERE CAST(fee_amount AS DECIMAL(18,4)) > CAST(amount AS DECIMAL(18,4))",
+        ),
+        QualityRule(
+            "DQ-042",
+            "loan_outstanding_lte_principal",
+            "monetary_validation",
+            "CRITICAL",
+            "loan outstanding_balance must be >= 0 and <= principal_amount",
+            "SELECT COUNT(*) FROM loans WHERE CAST(outstanding_balance AS DECIMAL(18,4)) < 0 OR CAST(outstanding_balance AS DECIMAL(18,4)) > CAST(principal_amount AS DECIMAL(18,4))",
+        ),
+        QualityRule(
+            "DQ-043",
+            "loan_payment_component_sum",
+            "ledger_reconciliation",
+            "CRITICAL",
+            "loan_payments principal_paid + interest_paid must equal total_paid",
+            "SELECT COUNT(*) FROM loan_payments WHERE ABS(CAST(principal_paid AS DECIMAL(18,4)) + CAST(interest_paid AS DECIMAL(18,4)) - CAST(total_paid AS DECIMAL(18,4))) > 0.01",
+        ),
+        QualityRule(
+            "DQ-044",
+            "fx_rate_strictly_positive",
+            "monetary_validation",
+            "CRITICAL",
+            "exchange_rates.rate must be strictly > 0",
+            "SELECT COUNT(*) FROM exchange_rates WHERE CAST(rate AS DECIMAL(18,8)) <= 0",
+        ),
+        # 45-48: Extended Referential Integrity & Domain Rules
+        QualityRule(
+            "DQ-045",
+            "beneficiary_valid_customer_fk",
+            "referential_integrity",
+            "HIGH",
+            "every beneficiary customer_id exists in customers",
+            "SELECT COUNT(*) FROM beneficiaries b LEFT JOIN customers c ON b.customer_id = c.customer_id WHERE c.customer_id IS NULL",
+        ),
+        QualityRule(
+            "DQ-046",
+            "loan_valid_branch_fk",
+            "referential_integrity",
+            "HIGH",
+            "every loan branch_id exists in branches",
+            "SELECT COUNT(*) FROM loans l LEFT JOIN branches b ON l.branch_id = b.branch_id WHERE b.branch_id IS NULL",
+        ),
+        QualityRule(
+            "DQ-047",
+            "account_valid_status_domain",
+            "domain_validation",
+            "HIGH",
+            "account status must be active, frozen, dormant, or closed",
+            "SELECT COUNT(*) FROM accounts WHERE LOWER(status) NOT IN ('active', 'frozen', 'dormant', 'closed')",
+        ),
+        QualityRule(
+            "DQ-048",
+            "customer_valid_segment_domain",
+            "domain_validation",
+            "HIGH",
+            "customer segment must be retail, affluent, private_wealth, sme, or corporate",
+            "SELECT COUNT(*) FROM customers WHERE LOWER(segment) NOT IN ('retail', 'affluent', 'private_wealth', 'sme', 'corporate')",
+        ),
+        # 49-52: Identifier Formats, Uniqueness & Governance
+        QualityRule(
+            "DQ-049",
+            "tx_reference_number_unique",
+            "duplicate_detection",
+            "CRITICAL",
+            "transaction reference_number must be unique",
+            "SELECT COALESCE(SUM(c - 1), 0) FROM (SELECT COUNT(*) c FROM transactions GROUP BY reference_number HAVING COUNT(*) > 1)",
+        ),
+        QualityRule(
+            "DQ-050",
+            "branch_swift_code_format",
+            "schema_validation",
+            "MEDIUM",
+            "branch SWIFT/BIC code must be 8 to 11 alphanumeric characters",
+            "SELECT COUNT(*) FROM branches WHERE LENGTH(swift_code) < 8 OR LENGTH(swift_code) > 11",
+        ),
+        QualityRule(
+            "DQ-051",
+            "ledger_entry_positive_amount",
+            "ledger_reconciliation",
+            "CRITICAL",
+            "every double-entry ledger leg must have amount > 0",
+            "SELECT COUNT(*) FROM transaction_entries WHERE CAST(amount AS DECIMAL(18,4)) <= 0",
+        ),
+        QualityRule(
+            "DQ-052",
+            "internal_transfer_has_destination_account",
+            "referential_integrity",
+            "HIGH",
+            "internal_transfer transactions must specify a destination_account_id",
+            "SELECT COUNT(*) FROM transactions WHERE transaction_type = 'internal_transfer' AND (destination_account_id IS NULL OR TRIM(destination_account_id) = '')",
+        ),
+    ]
 
-    def __init__(self, db_path: Path | None = None, quarantine_dir: Path | None = None) -> None:
+
+def build_52_banking_rules() -> list[QualityRule]:
+    """Return all 52 automated banking data quality and governance rules."""
+    return build_35_banking_rules() + build_extended_banking_rules()
+
+
+class DataQualityEngine:
+    """Executes banking DQ rules, quarantines invalid rows, and records history."""
+
+    def __init__(
+        self,
+        db_path: Path | None = None,
+        quarantine_dir: Path | None = None,
+        include_extended: bool = True,
+    ) -> None:
         cfg = get_settings()
         self.db_path = (db_path or cfg.local_duckdb_path).resolve()
         self.quarantine_dir = (quarantine_dir or cfg.quarantine_base_path).resolve()
         self.quarantine_dir.mkdir(parents=True, exist_ok=True)
-        self.rules = build_35_banking_rules()
+        self.rules = build_52_banking_rules() if include_extended else build_35_banking_rules()
 
     def run_all_rules(self) -> dict[str, Any]:
         """Run all 35 rules against DuckDB tables and compute weighted quality score."""

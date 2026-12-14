@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: "SCD Type 2 conformed customer dimension sourced from snap_customers."
+    columns:
+      - name: customer_scd_key
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+
+  - name: dim_customer_scd1
+    description: "SCD Type 1 current-state customer dimension."
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: dim_account
+    description: "Conformed banking account dimension."
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+
+  - name: dim_branch
+    description: "Conformed branch dimension with GCC SWIFT attributes."
+    columns:
+      - name: branch_id
+        tests: [unique, not_null]
+
+  - name: dim_merchant
+    description: "Conformed merchant dimension with MCC and settlement currency."
+    columns:
+      - name: merchant_id
+        tests: [unique, not_null]
+
+  - name: dim_currency
+    description: "ISO 4217 supported banking currencies."
+    columns:
+      - name: currency_code
+        tests: [unique, not_null]
+
+  - name: dim_payment_channel
+    description: "Conformed payment rail/channel dimension."
+    columns:
+      - name: channel_key
+        tests: [unique, not_null]
+
+  - name: dim_date
+    description: "Conformed calendar dimension with GCC weekend flag (Fri/Sat)."
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+
+  - name: fct_transactions
+    description: "Incremental transaction fact table with double-entry ledger reconciliation and SCD2 as-of customer joins."
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customer_scd1')
+              field: customer_id
+      - name: source_account_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_account')
+              field: account_id
+      - name: currency
+        tests:
+          - accepted_values:
+              values: ['QAR', 'AED', 'SAR', 'INR', 'USD', 'EUR', 'GBP']
+
+  - name: fct_account_balances
+    description: "Current balance snapshot fact table per account."
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+
+  - name: fct_loan_payments
+    description: "Loan installment payment fact table with delinquency indicator."
+    columns:
+      - name: loan_payment_id
+        tests: [unique, not_null]
+
+  - name: fct_fees
+    description: "Fee revenue fact table extracted from transactions with non-zero fees."
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+
+  - name: fct_payment_failures
+    description: "Failed transaction fact table for root-cause and decline analytics."
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+
+  - name: fct_exchange_rates
+    description: "FX spot rate fact table across supported banking currencies."
+    columns:
+      - name: rate_id
+        tests: [unique, not_null]
+
+  - name: fct_refunds
+    description: "Refund and chargeback fact table."
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]

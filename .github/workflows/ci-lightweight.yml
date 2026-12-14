@@ -2,7 +2,7 @@ name: CI - Lightweight Validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/*"]
   pull_request:
     branches: [main]
 
@@ -59,3 +59,39 @@ jobs:
       - name: Validate multi-profile Docker Compose configuration
         run: |
           docker compose --profile full config --quiet
+
+  dbt-duckdb-and-redshift-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dbt dependencies and platform
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt dbt-core==1.8.9 dbt-duckdb==1.8.4 dbt-redshift==1.8.1
+      - name: Generate deterministic sample fixture & execute dbt snapshot/run/test
+        run: |
+          python -c "from pathlib import Path; from generators.engine import BankingDataGenerator; from generators.profiles import resolve_profile; from storage.local_analytics import LocalAnalyticalStore; BankingDataGenerator(profile=resolve_profile(transactions=300), seed=42).generate_to_files(Path('data/samples'), inject_anomalies=False); LocalAnalyticalStore().load_from_dataset_dir(Path('data/samples'))"
+          cd dbt_project
+          dbt snapshot --profiles-dir .
+          dbt run --profiles-dir .
+          dbt test --profiles-dir .
+          dbt parse --target redshift --profiles-dir .
+
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Terraform format and offline module validation
+        working-directory: infrastructure/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate

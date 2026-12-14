@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from config.logging import get_logger
+from monitoring.metrics import DLQ_EVENTS_TOTAL, KAFKA_CONSUMER_LAG
 
 logger = get_logger("connectors.kafka")
 
@@ -50,6 +51,74 @@ def ensure_topics(bootstrap_servers: str, replication_override: int | None = Non
             created.append(topic_name)
     logger.info("kafka_topics_ensured", created=created, total_defined=len(defs))
     return created
+
+
+def get_topic_offsets_and_lag(
+    bootstrap_servers: str,
+    topic: str,
+    consumer_group: str = "banking-spark-streaming",
+) -> dict[str, Any]:
+    """Inspect partition watermarks and consumer lag for a topic and consumer group."""
+    from confluent_kafka import Consumer, TopicPartition
+
+    consumer = Consumer(
+        {
+            "bootstrap.servers": bootstrap_servers,
+            "group.id": consumer_group,
+            "enable.auto.commit": False,
+        }
+    )
+    try:
+        meta = consumer.list_topics(topic=topic, timeout=10)
+        topic_meta = meta.topics.get(topic)
+        if topic_meta is None:
+            return {"topic": topic, "total_lag": 0, "partitions": []}
+
+        partitions = [TopicPartition(topic, pid) for pid in sorted(topic_meta.partitions.keys())]
+        committed = consumer.committed(partitions, timeout=10)
+        total_lag = 0
+        details: list[dict[str, int]] = []
+        for tp in committed:
+            low, high = consumer.get_watermark_offsets(tp, timeout=10)
+            curr = max(0, tp.offset) if tp.offset >= 0 else 0
+            lag = max(0, high - curr)
+            total_lag += lag
+            details.append(
+                {"partition": tp.partition, "low": low, "high": high, "committed": curr, "lag": lag}
+            )
+
+        KAFKA_CONSUMER_LAG.labels(topic=topic, consumer_group=consumer_group).set(total_lag)
+        return {
+            "topic": topic,
+            "consumer_group": consumer_group,
+            "total_lag": total_lag,
+            "partitions": details,
+        }
+    finally:
+        consumer.close()
+
+
+def publish_dlq_event(
+    bootstrap_servers: str,
+    source_topic: str,
+    error_code: str,
+    error_message: str,
+    raw_payload: Any,
+    dlq_topic: str = "banking.transactions.dlq",
+) -> dict[str, Any]:
+    """Publish a failed event envelope to the Kafka dead-letter queue topic."""
+    from confluent_kafka import Producer
+
+    dlq_record = build_dlq_record(source_topic, error_code, error_message, raw_payload)
+    producer = Producer({"bootstrap.servers": bootstrap_servers})
+    producer.produce(
+        topic=dlq_topic,
+        key=dlq_record["dlq_id"].encode("utf-8"),
+        value=json.dumps(dlq_record).encode("utf-8"),
+    )
+    producer.flush(10)
+    DLQ_EVENTS_TOTAL.labels(reason=error_code).inc()
+    return dlq_record
 
 
 def build_dlq_record(

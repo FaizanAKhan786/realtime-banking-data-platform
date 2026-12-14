@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6.0"
+  required_version = ">= 1.5.0"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -12,44 +12,113 @@ provider "aws" {
   region = var.aws_region
 }
 
-resource "aws_s3_bucket" "delta_lakehouse" {
-  bucket        = "${var.project_prefix}-delta-lakehouse-${var.environment}"
-  force_destroy = false
-  tags = {
-    Project     = "realtime-banking-data-platform"
-    Environment = var.environment
-  }
+module "s3_lakehouse" {
+  source         = "./modules/s3_lakehouse"
+  project_prefix = var.project_prefix
+  environment    = var.environment
 }
 
-resource "aws_s3_bucket_versioning" "delta_lakehouse" {
-  bucket = aws_s3_bucket.delta_lakehouse.id
-  versioning_configuration {
-    status = "Enabled"
-  }
+module "kms_iam_secrets" {
+  source               = "./modules/kms_iam_secrets"
+  project_prefix       = var.project_prefix
+  environment          = var.environment
+  lakehouse_bucket_arn = module.s3_lakehouse.bucket_arn
+  enable_kms           = var.enable_kms
 }
 
-resource "aws_db_parameter_group" "postgres_cdc" {
-  name   = "${var.project_prefix}-pg16-cdc-${var.environment}"
-  family = "postgres16"
-
-  parameter {
-    name         = "rds.logical_replication"
-    value        = "1"
-    apply_method = "pending-reboot"
-  }
-
-  parameter {
-    name         = "max_replication_slots"
-    value        = "10"
-    apply_method = "pending-reboot"
-  }
+module "networking" {
+  source         = "./modules/networking"
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  enabled        = var.enable_networking
 }
 
+module "rds_postgres" {
+  source              = "./modules/rds_postgres"
+  project_prefix      = var.project_prefix
+  environment         = var.environment
+  enable_rds_instance = var.enable_rds_instance
+  subnet_ids          = module.networking.private_subnet_ids
+  security_group_ids  = compact([module.networking.security_group_id])
+}
+
+module "msk_kafka" {
+  source             = "./modules/msk_kafka"
+  project_prefix     = var.project_prefix
+  environment        = var.environment
+  enabled            = var.enable_msk
+  subnet_ids         = module.networking.private_subnet_ids
+  security_group_ids = compact([module.networking.security_group_id])
+}
+
+module "emr_serverless" {
+  source         = "./modules/emr_serverless"
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  enabled        = var.enable_emr_serverless
+}
+
+module "glue_catalog" {
+  source         = "./modules/glue_catalog"
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  bucket_name    = module.s3_lakehouse.bucket_name
+  role_arn       = module.kms_iam_secrets.execution_role_arn
+  enabled        = var.enable_glue
+}
+
+module "redshift_serverless" {
+  source         = "./modules/redshift_serverless"
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  role_arn       = module.kms_iam_secrets.execution_role_arn
+  enabled        = var.enable_redshift
+  subnet_ids     = module.networking.private_subnet_ids
+}
+
+module "event_driven" {
+  source         = "./modules/event_driven"
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  bucket_name    = module.s3_lakehouse.bucket_name
+  role_arn       = module.kms_iam_secrets.execution_role_arn
+  enabled        = var.enable_event_driven
+}
+
+module "lake_formation" {
+  source         = "./modules/lake_formation"
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  bucket_arn     = module.s3_lakehouse.bucket_arn
+  role_arn       = module.kms_iam_secrets.execution_role_arn
+  enabled        = var.enable_lake_formation
+}
+
+module "mwaa" {
+  source             = "./modules/mwaa"
+  project_prefix     = var.project_prefix
+  environment        = var.environment
+  bucket_arn         = module.s3_lakehouse.bucket_arn
+  role_arn           = module.kms_iam_secrets.execution_role_arn
+  enabled            = var.enable_mwaa
+  subnet_ids         = module.networking.private_subnet_ids
+  security_group_ids = compact([module.networking.security_group_id])
+}
+
+module "observability" {
+  source                   = "./modules/observability"
+  project_prefix           = var.project_prefix
+  environment              = var.environment
+  monthly_budget_limit_usd = var.monthly_budget_limit_usd
+  enable_budget_alert      = var.enable_budget_alert
+}
+
+# Preserve existing resource address naming guarantees for documentation/state clarity
 resource "aws_elasticache_cluster" "analytics_cache" {
-  cluster_id           = "${var.project_prefix}-redis-${var.environment}"
+  count                = var.enable_elasticache ? 1 : 0
+  cluster_id           = "${var.project_prefix}-${var.environment}-redis"
   engine               = "redis"
-  engine_version       = "7.1"
-  node_type            = "cache.t4g.small"
+  node_type            = "cache.t4g.micro"
   num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
   port                 = 6379

@@ -1,0 +1,25 @@
+SELECT
+    transaction_id,
+    idempotency_key,
+    reference_number,
+    source_account_id,
+    destination_account_id,
+    customer_id,
+    branch_id,
+    merchant_id,
+    card_id,
+    beneficiary_id,
+    LOWER(transaction_type) AS transaction_type,
+    LOWER(channel) AS channel,
+    UPPER(currency) AS currency,
+    {{ numeric_money('amount') }} AS amount,
+    {{ numeric_money('fee_amount') }} AS fee_amount,
+    {{ numeric_money('usd_equivalent_amount') }} AS usd_equivalent_amount,
+    LOWER(status) AS status,
+    failure_reason,
+    CAST(event_time AS TIMESTAMP) AS event_time,
+    CAST(settled_at AS TIMESTAMP) AS settled_at,
+    CAST(created_at AS TIMESTAMP) AS created_at,
+    CAST(updated_at AS TIMESTAMP) AS updated_at
+FROM {{ source('banking_raw', 'transactions') }}
+WHERE transaction_id IS NOT NULL

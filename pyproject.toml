@@ -34,6 +34,7 @@ dependencies = [
   "httpx==0.28.1",
   "slowapi==0.1.9",
   "prometheus-client==0.21.1",
+  "psutil==6.1.0",
   "structlog==24.4.0",
   "rich==13.9.4",
   "typer==0.15.1",
@@ -43,6 +44,11 @@ dependencies = [
 spark = [
   "pyspark==3.5.3",
   "delta-spark==3.2.1",
+]
+dbt = [
+  "dbt-core==1.8.9",
+  "dbt-duckdb==1.8.4",
+  "dbt-redshift==1.8.1",
 ]
 dev = [
   "pytest==8.3.4",
@@ -67,6 +73,7 @@ include = [
   "quality*",
   "api*",
   "airflow*",
+  "aws*",
   "benchmarks*",
   "monitoring*",
   "scripts*",

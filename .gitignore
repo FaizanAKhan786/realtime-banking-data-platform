@@ -85,9 +85,17 @@ frontend/*.tsbuildinfo
 
 # Terraform
 infrastructure/terraform/.terraform/
+**/.terraform/
 infrastructure/terraform/*.tfstate
 infrastructure/terraform/*.tfstate.*
+**/*.tfstate*
 infrastructure/terraform/*.tfvars
+
+# dbt build artifacts
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+dbt_project/.user.yml
 
 # Logs & temp
 logs/

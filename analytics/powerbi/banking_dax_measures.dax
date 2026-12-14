@@ -1,0 +1,28 @@
+// Power BI DAX Measures for Real-Time Banking Analytics Semantic Model
+// Connect Power BI Desktop via DuckDB ODBC/Parquet or Amazon Redshift DirectQuery/Import
+
+Total Transaction Volume (USD) =
+SUM(fct_transactions[usd_equivalent_amount])
+
+Successful Transaction Count =
+CALCULATE(COUNTROWS(fct_transactions), fct_transactions[status] = "settled")
+
+Failed Transaction Count =
+CALCULATE(COUNTROWS(fct_transactions), fct_transactions[status] = "failed")
+
+Payment Success Rate % =
+DIVIDE([Successful Transaction Count], COUNTROWS(fct_transactions), 0)
+
+Double-Entry Ledger Imbalance (USD) =
+SUM(fct_transactions[net_ledger_imbalance])
+
+Total Fee Revenue (USD) =
+SUM(fct_fees[fee_amount])
+
+Active Customers (Selected Period) =
+DISTINCTCOUNT(fct_transactions[customer_id])
+
+QoQ / MoM Volume Growth % =
+VAR CurrentPeriodVol = [Total Transaction Volume (USD)]
+VAR PrevPeriodVol = CALCULATE([Total Transaction Volume (USD)], DATEADD(dim_date[date_day], -1, MONTH))
+RETURN DIVIDE(CurrentPeriodVol - PrevPeriodVol, PrevPeriodVol, 0)

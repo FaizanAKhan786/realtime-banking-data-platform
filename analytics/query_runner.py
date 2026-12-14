@@ -11,23 +11,26 @@ import duckdb
 
 from config.settings import get_settings
 
-QUERIES_SQL_PATH = Path(__file__).resolve().parent / "queries" / "01_analytical_queries.sql"
+QUERIES_DIR = Path(__file__).resolve().parent / "queries"
+QUERIES_SQL_PATH = QUERIES_DIR / "01_analytical_queries.sql"
 VIEWS_SQL_PATH = Path(__file__).resolve().parent / "views" / "02_materialized_views.sql"
 
 
-def load_named_queries(path: Path = QUERIES_SQL_PATH) -> dict[str, str]:
-    """Parse named SQL blocks delimited by `-- name: QXX_...` comments."""
-    raw = path.read_text(encoding="utf-8")
+def load_named_queries(path: Path | None = None) -> dict[str, str]:
+    """Parse named SQL blocks delimited by `-- name: QXX_...` comments across SQL files."""
+    files = [path] if path is not None else sorted(QUERIES_DIR.glob("*.sql"))
     pattern = re.compile(r"^--\s*name:\s*(\S+)\s*$", re.MULTILINE)
-    matches = list(pattern.finditer(raw))
     queries: dict[str, str] = {}
-    for idx, m in enumerate(matches):
-        name = m.group(1)
-        start = m.end()
-        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
-        sql = raw[start:end].strip().rstrip(";")
-        if sql:
-            queries[name] = sql
+    for sql_file in files:
+        raw = sql_file.read_text(encoding="utf-8")
+        matches = list(pattern.finditer(raw))
+        for idx, m in enumerate(matches):
+            name = m.group(1)
+            start = m.end()
+            end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
+            sql = raw[start:end].strip().rstrip(";")
+            if sql:
+                queries[name] = sql
     return queries
 
 

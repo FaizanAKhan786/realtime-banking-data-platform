@@ -33,7 +33,11 @@ import {
 const fmtUsd = (val: string | number) =>
   Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const OverviewPage: React.FC = () => {
+export interface OverviewPageProps {
+  onDrillDown?: (target: { currency?: string; status?: string; transactionId?: string }) => void;
+}
+
+export const OverviewPage: React.FC<OverviewPageProps> = ({ onDrillDown }) => {
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [daily, setDaily] = useState<DailyVolumeItem[]>([]);
   const [channels, setChannels] = useState<ChannelMetric[]>([]);
@@ -129,9 +133,12 @@ export const OverviewPage: React.FC = () => {
         </h2>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {overview.currency_totals.map((c) => (
-            <div
+            <button
+              type="button"
               key={c.currency}
-              className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60"
+              onClick={() => onDrillDown?.({ currency: c.currency })}
+              title={`Drill down into ${c.currency} transactions`}
+              className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-left transition hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:border-indigo-700"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">
@@ -145,7 +152,7 @@ export const OverviewPage: React.FC = () => {
               <p className="text-[11px] text-slate-500 tabular-nums">
                 ≈ ${Number(c.usd_volume).toLocaleString(undefined, { maximumFractionDigits: 0 })} USD
               </p>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -248,8 +255,13 @@ export const OverviewPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recent.map((tx) => (
-                  <tr key={tx.transaction_id}>
-                    <td className="whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                  <tr
+                    key={tx.transaction_id}
+                    onClick={() => onDrillDown?.({ transactionId: tx.transaction_id })}
+                    className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                    title="Inspect double-entry ledger and validation lineage"
+                  >
+                    <td className="whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] text-indigo-600 dark:text-indigo-300">
                       {tx.reference_number}
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] text-slate-500">

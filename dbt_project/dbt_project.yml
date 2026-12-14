@@ -1,0 +1,36 @@
+name: banking_warehouse
+version: "1.0.0"
+config-version: 2
+
+profile: banking_platform
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - target
+  - dbt_packages
+
+vars:
+  surrogate_salt: "banking-synthetic-v1"
+  reporting_currency: "USD"
+
+models:
+  banking_warehouse:
+    staging:
+      +materialized: view
+      +schema: stg
+    intermediate:
+      +materialized: view
+      +schema: int
+    marts:
+      +materialized: table
+      +schema: marts
+
+snapshots:
+  banking_warehouse:
+    +target_schema: snapshots

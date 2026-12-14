@@ -64,6 +64,16 @@ export interface TransactionDetail {
     changed_by: string;
     changed_at: string;
   }>;
+  validation_checks?: Array<{
+    check: string;
+    passed: boolean;
+    detail: string;
+  }>;
+  lineage_path?: Array<{
+    stage: string;
+    asset: string;
+    status: string;
+  }>;
 }
 
 export interface DailyVolumeItem {
@@ -228,5 +238,30 @@ export const bankingApi = {
   },
   getDataQuality: () => fetchJson<DataQualityData>("/api/v1/data-quality"),
   getPipelineStatus: () => fetchJson<PipelineStatusData>("/api/v1/pipeline-status"),
-  getReconciliation: () => fetchJson<ReconciliationData>("/api/v1/reconciliation")
+  getReconciliation: () => fetchJson<ReconciliationData>("/api/v1/reconciliation"),
+  getLineage: () =>
+    fetchJson<{
+      pipelines: Array<Record<string, unknown>>;
+      aws_lakehouse_path: string[];
+      data_contract: string;
+    }>("/api/v1/lineage"),
+  getFailureRecovery: () =>
+    fetchJson<{
+      checkpoint_present: boolean;
+      quarantined_records: number;
+      spark_dlq_present: boolean;
+      replay_policy: string;
+      idempotency_guarantees: string[];
+    }>("/api/v1/failure-recovery"),
+  getAccountReconciliation: () =>
+    fetchJson<
+      Array<{
+        masked_account: string;
+        currency: string;
+        account_type: string;
+        current_balance: string;
+        net_ledger_delta: string;
+        ledger_tx_count: number;
+      }>
+    >("/api/v1/analytics/account-reconciliation")
 };

@@ -25,18 +25,34 @@ const STATUSES = ["", "settled", "authorized", "pending", "failed", "reversed", 
 const fmtUsd = (val: string | number) =>
   Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const TransactionsPage: React.FC = () => {
+export interface TransactionsPageProps {
+  initialCurrency?: string;
+  initialStatus?: string;
+  initialTxId?: string;
+}
+
+export const TransactionsPage: React.FC<TransactionsPageProps> = ({
+  initialCurrency = "",
+  initialStatus = "",
+  initialTxId
+}) => {
   const [data, setData] = useState<PaginatedTransactions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [currency, setCurrency] = useState(initialCurrency);
   const [txType, setTxType] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialStatus);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
+
+  useEffect(() => {
+    if (initialTxId) {
+      void bankingApi.getTransactionDetail(initialTxId).then(setDetail).catch(() => {});
+    }
+  }, [initialTxId]);
 
   const load = async () => {
     setLoading(true);
@@ -259,7 +275,7 @@ export const TransactionsPage: React.FC = () => {
 
       {/* Transaction Details Drawer */}
       {detail && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[1px]">
+        <div className="!mt-0 fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[1px]">
           <div className="h-full w-full max-w-lg overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
               <div>
@@ -350,6 +366,43 @@ export const TransactionsPage: React.FC = () => {
                   ))}
                 </div>
               </div>
+
+              {detail.validation_checks && detail.validation_checks.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-slate-900 dark:text-white">Data Quality Validation History</h4>
+                  <div className="mt-2 space-y-2">
+                    {detail.validation_checks.map((vc) => (
+                      <div
+                        key={vc.check}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700"
+                      >
+                        <div>
+                          <p className="font-medium">{vc.check}</p>
+                          <p className="text-[11px] text-slate-500">{vc.detail}</p>
+                        </div>
+                        <StatusBadge status={vc.passed ? "PASS" : "FAIL"} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {detail.lineage_path && detail.lineage_path.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-slate-900 dark:text-white">End-to-End Pipeline Lineage</h4>
+                  <div className="mt-2 space-y-1.5">
+                    {detail.lineage_path.map((hop) => (
+                      <div
+                        key={hop.stage}
+                        className="flex items-center justify-between rounded bg-slate-50 px-3 py-1.5 font-mono text-[11px] dark:bg-slate-800/60"
+                      >
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">{hop.stage}</span>
+                        <span className="truncate text-slate-500">{hop.asset}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

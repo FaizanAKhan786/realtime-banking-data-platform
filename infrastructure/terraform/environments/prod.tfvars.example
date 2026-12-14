@@ -1,0 +1,16 @@
+aws_region               = "me-central-1"
+environment              = "prod"
+project_prefix           = "finstream-banking"
+enable_networking        = true
+enable_kms               = true
+enable_rds_instance      = true
+enable_msk               = true
+enable_emr_serverless    = true
+enable_glue              = true
+enable_redshift          = true
+enable_event_driven      = true
+enable_lake_formation    = true
+enable_mwaa              = true
+enable_elasticache       = true
+enable_budget_alert      = true
+monthly_budget_limit_usd = "500"

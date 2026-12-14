@@ -1,15 +1,13 @@
-"""CDC envelope parsing, validation, deduplication, and windowed Spark transformations."""
+"""CDC envelope parsing (JSON & Confluent Avro), validation, deduplication, and Gold metrics."""
 
 from __future__ import annotations
 
+import json
+import struct
+
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
-from pyspark.sql.types import (
-    LongType,
-    StringType,
-    StructField,
-    StructType,
-)
+from pyspark.sql.types import LongType, StringType, StructField, StructType
 
 from config.settings import (
     PAYMENT_CHANNELS,
@@ -17,6 +15,7 @@ from config.settings import (
     TRANSACTION_STATUSES,
     TRANSACTION_TYPES,
 )
+from schemas.registry import deserialize_confluent_avro, load_avro_schema
 
 TX_PAYLOAD_SCHEMA = StructType(
     [
@@ -66,6 +65,96 @@ CDC_ENVELOPE_SCHEMA = StructType(
         StructField("after", TX_PAYLOAD_SCHEMA, True),
     ]
 )
+
+_PARSED_AVRO_V1 = load_avro_schema("transaction_cdc_v1.avsc")
+_PARSED_AVRO_V2 = load_avro_schema("transaction_cdc_v2.avsc")
+
+
+def decode_confluent_avro_to_json(
+    payload: bytes | bytearray | None,
+    registry_url: str | None = None,
+) -> str | None:
+    """Decode Confluent-framed Avro v1/v2 Debezium bytes into JSON envelope string.
+
+    Returns None for Kafka delete tombstones (payload is None or empty).
+    """
+    if payload is None or len(payload) == 0:
+        return None
+    raw_bytes = bytes(payload)
+    if len(raw_bytes) < 5 or struct.unpack(">b", raw_bytes[:1])[0] != 0:
+        # Fallback: treat as UTF-8 JSON if not Confluent magic-byte framed
+        return raw_bytes.decode("utf-8", errors="replace")
+
+    if registry_url:
+        try:
+            _schema_id, record = deserialize_confluent_avro(raw_bytes, registry_url=registry_url)
+            return json.dumps(record, default=str)
+        except Exception:
+            pass
+
+    for writer_schema in (_PARSED_AVRO_V2, _PARSED_AVRO_V1):
+        try:
+            _schema_id, record = deserialize_confluent_avro(
+                raw_bytes, writer_schema=writer_schema, reader_schema=_PARSED_AVRO_V2
+            )
+            return json.dumps(record, default=str)
+        except Exception:
+            continue
+    return json.dumps({"_corrupt_avro_hex": raw_bytes[:64].hex()})
+
+
+def validate_json_cdc_contract(raw_json: str | None) -> tuple[bool, str | None]:
+    """Explicitly validate a JSON Debezium CDC event envelope against our contract."""
+    if not raw_json:
+        return False, "EMPTY_OR_TOMBSTONE"
+    try:
+        obj = json.loads(raw_json)
+    except Exception:
+        return False, "MALFORMED_JSON"
+    if not isinstance(obj, dict):
+        return False, "NON_OBJECT_JSON"
+    if obj.get("op") not in ("c", "u", "d", "r"):
+        return False, "INVALID_CDC_OP"
+    if not isinstance(obj.get("source"), dict) or obj["source"].get("lsn") is None:
+        return False, "MISSING_CDC_SOURCE_LSN"
+    if obj.get("op") == "d" and obj.get("before") is None:
+        return False, "MISSING_DELETE_BEFORE_IMAGE"
+    if obj.get("op") != "d" and obj.get("after") is None:
+        return False, "MISSING_AFTER_IMAGE"
+    return True, None
+
+
+def decode_kafka_stream_values(
+    kafka_df: DataFrame,
+    serialization_format: str = "json",
+    registry_url: str | None = None,
+) -> DataFrame:
+    """Decode Kafka source key/value columns into `raw_json` & `is_tombstone`.
+
+    Handles Kafka delete tombstones (`value IS NULL`) safely without failing the stream.
+    """
+    base = kafka_df.withColumn("kafka_key", F.col("key").cast("string"))
+    if serialization_format == "avro":
+        avro_udf = F.udf(
+            lambda b: decode_confluent_avro_to_json(b, registry_url=registry_url),
+            StringType(),
+        )
+        return base.withColumn(
+            "is_tombstone", F.col("value").isNull() | (F.length(F.col("value")) == 0)
+        ).withColumn(
+            "raw_json",
+            F.when(F.col("is_tombstone"), F.lit(None).cast(StringType())).otherwise(
+                avro_udf(F.col("value"))
+            ),
+        )
+    return base.withColumn(
+        "is_tombstone", F.col("value").isNull() | (F.length(F.col("value")) == 0)
+    ).withColumn(
+        "raw_json",
+        F.when(F.col("is_tombstone"), F.lit(None).cast(StringType())).otherwise(
+            F.col("value").cast("string")
+        ),
+    )
 
 
 def parse_cdc_envelopes(raw_df: DataFrame, json_col: str = "raw_json") -> DataFrame:
@@ -119,7 +208,11 @@ def validate_and_split_transactions(df: DataFrame) -> tuple[DataFrame, DataFrame
     valid_statuses = list(TRANSACTION_STATUSES)
 
     rejection_reason = (
-        F.when(F.col("transaction_id").isNull(), F.lit("NULL_TRANSACTION_ID"))
+        F.when(
+            F.col("cdc_op").isNull() | (~F.col("cdc_op").isin("c", "u", "d", "r")),
+            F.lit("INVALID_CDC_ENVELOPE"),
+        )
+        .when(F.col("transaction_id").isNull(), F.lit("NULL_TRANSACTION_ID"))
         .when(F.col("customer_id").isNull(), F.lit("NULL_CUSTOMER_ID"))
         .when(F.col("source_account_id").isNull(), F.lit("NULL_SOURCE_ACCOUNT_ID"))
         .when(F.col("event_time").isNull(), F.lit("INVALID_EVENT_TIME"))
@@ -150,10 +243,7 @@ def validate_and_split_transactions(df: DataFrame) -> tuple[DataFrame, DataFrame
 
 
 def deduplicate_latest_cdc(df: DataFrame) -> DataFrame:
-    """Resolve duplicate/out-of-order CDC records deterministically by latest updated_at & LSN.
-
-    Guarantees that late-arriving stale updates never overwrite newer state.
-    """
+    """Resolve duplicate/out-of-order CDC records deterministically by latest updated_at & LSN."""
     window_spec = Window.partitionBy("transaction_id").orderBy(
         F.col("updated_at").desc_nulls_last(),
         F.col("cdc_lsn").desc_nulls_last(),
@@ -252,3 +342,51 @@ def compute_tumbling_and_sliding_metrics(df: DataFrame) -> tuple[DataFrame, Data
         )
     )
     return tumbling_hourly, sliding_channel
+
+
+def compute_comprehensive_gold_metrics(silver_df: DataFrame) -> dict[str, DataFrame]:
+    """Compute reusable Gold business datasets for AWS Glue & local Spark pipelines."""
+    active_df = silver_df.filter(~F.col("is_deleted"))
+
+    daily_ledger_balances = active_df.groupBy(
+        F.to_date("event_time").alias("summary_date"),
+        F.col("currency"),
+        F.col("transaction_type"),
+    ).agg(
+        F.count("*").alias("tx_count"),
+        F.sum("amount").alias("total_native_amount"),
+        F.sum("fee_amount").alias("total_fees"),
+        F.sum("usd_equivalent_amount").alias("total_usd_amount"),
+        F.sum(F.when(F.col("status") == "settled", 1).otherwise(0)).alias("settled_count"),
+        F.sum(F.when(F.col("status") == "failed", 1).otherwise(0)).alias("failed_count"),
+    )
+
+    remittances = (
+        active_df.filter(F.col("transaction_type") == "international_transfer")
+        .groupBy(
+            F.to_date("event_time").alias("summary_date"),
+            F.col("currency"),
+        )
+        .agg(
+            F.count("*").alias("remittance_count"),
+            F.sum("usd_equivalent_amount").alias("remittance_usd_volume"),
+            F.sum("fee_amount").alias("remittance_fees"),
+        )
+    )
+
+    merchant_perf = (
+        active_df.filter(F.col("merchant_id").isNotNull())
+        .groupBy(
+            F.to_date("event_time").alias("summary_date"), F.col("merchant_id"), F.col("currency")
+        )
+        .agg(
+            F.count("*").alias("tx_count"),
+            F.sum("usd_equivalent_amount").alias("total_usd_amount"),
+        )
+    )
+
+    return {
+        "daily_ledger_balances": daily_ledger_balances,
+        "remittances": remittances,
+        "merchant_performance": merchant_perf,
+    }

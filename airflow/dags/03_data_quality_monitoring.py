@@ -23,13 +23,13 @@ def _run_dq_suite() -> dict:
 with DAG(
     dag_id="banking_03_data_quality_monitoring",
     default_args=DEFAULT_BANKING_ARGS,
-    description="Runs all 35 SQL data quality validation rules and exports GE suite",
+    description="Runs all 52 SQL data quality validation rules and exports GE suite",
     schedule="0 */2 * * *",
     start_date=datetime(2026, 12, 1, tzinfo=UTC),
     catchup=False,
     tags=["banking", "data-quality", "governance"],
 ) as dag:
     dq_task = PythonOperator(
-        task_id="execute_35_dq_rules",
+        task_id="execute_52_dq_rules",
         python_callable=_run_dq_suite,
     )

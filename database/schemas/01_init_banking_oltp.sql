@@ -250,7 +250,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     entity_id   VARCHAR(36) NOT NULL,
     action      VARCHAR(48) NOT NULL,
     actor       VARCHAR(64) NOT NULL,
-    payload_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    payload_json TEXT NOT NULL DEFAULT '{}',
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
