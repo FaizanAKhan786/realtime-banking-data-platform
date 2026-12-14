@@ -14,13 +14,18 @@ from storage.delta.manager import optimize_delta_table
 
 def _maintain_delta_tables() -> list[dict]:
     cfg = get_settings()
+    targets = [
+        cfg.delta_base_path / rel
+        for rel in ("bronze/transactions_cdc", "silver/transactions")
+        if (cfg.delta_base_path / rel / "_delta_log").exists()
+    ]
+    if not targets:
+        return []
     spark = build_spark_session(app_name="DeltaMaintenance", settings=cfg)
     results = []
     try:
-        for rel in ("bronze/transactions_cdc", "silver/transactions"):
-            p = cfg.delta_base_path / rel
-            if (p / "_delta_log").exists():
-                results.append(optimize_delta_table(spark, p, retention_hours=168))
+        for p in targets:
+            results.append(optimize_delta_table(spark, p, retention_hours=168))
     finally:
         spark.stop()
     return results

@@ -33,14 +33,16 @@ def test_dq_35_rules_quarantine_scd_and_32_queries(tmp_path: Path) -> None:
     counts = store.load_from_dataset_dir(data_dir)
     assert counts["transactions"] == 400
 
-    # 1. Execute all 35 DQ rules on clean dataset
-    dq = DataQualityEngine(db_path=duck_path, quarantine_dir=q_dir)
-    assert len(dq.rules) == 35
+    # 1. Execute all 35 core DQ rules and expanded 52 DQ rules on clean dataset
+    dq_core = DataQualityEngine(db_path=duck_path, quarantine_dir=q_dir, include_extended=False)
+    assert len(dq_core.rules) == 35
+    dq = DataQualityEngine(db_path=duck_path, quarantine_dir=q_dir, include_extended=True)
+    assert len(dq.rules) == 52
     report = dq.run_all_rules()
-    assert report["rules_evaluated"] == 35
+    assert report["rules_evaluated"] == 52
     assert report["overall_score_pct"] >= 99.0
     suite = dq.export_great_expectations_suite()
-    assert suite["meta"]["total_rules"] == 35
+    assert suite["meta"]["total_rules"] == 52
 
     # 2. Inject intentional bad records into quarantine & reprocess
     bad_batch = [

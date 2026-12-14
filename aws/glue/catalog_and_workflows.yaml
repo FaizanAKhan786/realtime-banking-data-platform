@@ -1,0 +1,54 @@
+databases:
+  - name: banking_lakehouse_dev
+    description: AWS Glue Data Catalog database for Banking Bronze, Silver, Gold, and Quarantine tables
+    location_uri: s3://${AWS_S3_LAKEHOUSE_BUCKET}/
+
+connections:
+  - name: banking-rds-postgres-jdbc
+    connection_type: JDBC
+    properties:
+      JDBC_CONNECTION_URL: jdbc:postgresql://${POSTGRES_HOST}:5432/${POSTGRES_DB}
+      SECRET_ID: ${AWS_POSTGRES_SECRET_ARN}
+
+crawlers:
+  - name: banking-silver-gold-crawler
+    role: arn:aws:iam::${AWS_ACCOUNT_ID}:role/banking-glue-service-role
+    database_name: banking_lakehouse_dev
+    s3_targets:
+      - path: s3://${AWS_S3_LAKEHOUSE_BUCKET}/silver/
+      - path: s3://${AWS_S3_LAKEHOUSE_BUCKET}/gold/
+    schema_change_policy:
+      update_behavior: UPDATE_IN_DATABASE
+      delete_behavior: LOG
+
+workflow:
+  name: banking-lakehouse-etl-workflow
+  triggers:
+    - name: trg-daily-start
+      type: SCHEDULED
+      schedule: "cron(0 2 * * ? *)"
+      actions:
+        - job_name: banking-customer-ingestion
+        - job_name: banking-account-ingestion
+        - job_name: banking-transaction-cleansing
+    - name: trg-enrichment-after-cleansing
+      type: CONDITIONAL
+      predicate:
+        conditions:
+          - job_name: banking-transaction-cleansing
+            state: SUCCEEDED
+      actions:
+        - job_name: banking-payment-enrichment
+        - job_name: banking-currency-conversion
+        - job_name: banking-historical-reconciliation
+    - name: trg-gold-and-redshift
+      type: CONDITIONAL
+      predicate:
+        conditions:
+          - job_name: banking-payment-enrichment
+            state: SUCCEEDED
+          - job_name: banking-historical-reconciliation
+            state: SUCCEEDED
+      actions:
+        - job_name: banking-gold-aggregations
+        - job_name: banking-redshift-loader

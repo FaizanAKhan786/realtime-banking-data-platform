@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: banking_raw
+    schema: main
+    loaded_at_field: updated_at
+    freshness:
+      warn_after: { count: 24, period: hour }
+      error_after: { count: 72, period: hour }
+    tables:
+      - name: customers
+      - name: accounts
+      - name: branches
+      - name: merchants
+      - name: transactions
+      - name: transaction_entries
+      - name: loans
+      - name: loan_payments
+      - name: exchange_rates
+      - name: cards
+      - name: beneficiaries
+      - name: transaction_status_history

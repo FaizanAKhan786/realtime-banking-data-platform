@@ -1,0 +1,78 @@
+{
+  "Comment": "Event-driven Banking Lakehouse Ingestion State Machine (Glue Silver -> Data Quality Check -> Redshift Manifest Export / SNS Alert)",
+  "StartAt": "RunGlueTransactionCleansing",
+  "States": {
+    "RunGlueTransactionCleansing": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {
+        "JobName.$": "$.glue_job_name",
+        "Arguments": {
+          "--SOURCE_PATH.$": "States.Format('s3://{}/{}', $.bucket, $.key)",
+          "--IDEMPOTENCY_KEY.$": "$.idempotency_key"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 15,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "NotifyOperationsFailure"
+        }
+      ],
+      "Next": "EvaluateDataQualityGate"
+    },
+    "EvaluateDataQualityGate": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName.$": "$.dq_lambda_arn",
+        "Payload.$": "$"
+      },
+      "Next": "IsQualityCompliant"
+    },
+    "IsQualityCompliant": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.Payload.compliant",
+          "BooleanEquals": true,
+          "Next": "PublishCompletionNotification"
+        }
+      ],
+      "Default": "NotifyOperationsFailure"
+    },
+    "PublishCompletionNotification": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn.$": "$.sns_topic_arn",
+        "Subject": "Banking Lakehouse Event-Driven Batch Completed",
+        "Message.$": "States.JsonToString($)"
+      },
+      "End": true
+    },
+    "NotifyOperationsFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn.$": "$.sns_dlq_topic_arn",
+        "Subject": "CRITICAL: Banking Lakehouse Ingestion Failed",
+        "Message.$": "States.JsonToString($)"
+      },
+      "Next": "FailWorkflow"
+    },
+    "FailWorkflow": {
+      "Type": "Fail",
+      "Error": "LakehouseIngestionFailed",
+      "Cause": "Glue job or 52-rule Data Quality gate failed."
+    }
+  }
+}
