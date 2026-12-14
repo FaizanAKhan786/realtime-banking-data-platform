@@ -1,10 +1,11 @@
-"""Avro schema serialization, wire framing, and compatibility validation."""
+"""Avro schema serialization, wire framing, Schema Registry lookup, and compatibility checks."""
 
 from __future__ import annotations
 
 import io
 import json
 import struct
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,16 @@ def load_raw_avro_schema(filename: str) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=64)
+def fetch_schema_by_id(registry_url: str, schema_id: int) -> dict[str, Any]:
+    """Fetch and cache parsed Avro writer schema by ID from Confluent Schema Registry."""
+    url = f"{registry_url.rstrip('/')}/schemas/ids/{schema_id}"
+    resp = httpx.get(url, timeout=5.0)
+    resp.raise_for_status()
+    schema_dict = json.loads(resp.json()["schema"])
+    return fastavro.parse_schema(schema_dict)
+
+
 def serialize_confluent_avro(
     record: dict[str, Any], parsed_schema: dict[str, Any], schema_id: int = 1
 ) -> bytes:
@@ -42,17 +53,25 @@ def serialize_confluent_avro(
 
 def deserialize_confluent_avro(
     payload: bytes,
-    writer_schema: dict[str, Any],
+    writer_schema: dict[str, Any] | None = None,
     reader_schema: dict[str, Any] | None = None,
+    registry_url: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    """Deserialize Confluent-framed Avro bytes with optional schema evolution reader schema."""
+    """Deserialize Confluent-framed Avro bytes using explicit or Schema Registry writer schema."""
     if len(payload) < 5:
         raise ValueError("Payload too short to contain Confluent Avro header.")
     magic, schema_id = struct.unpack(">bI", payload[:5])
     if magic != 0:
         raise ValueError(f"Invalid Confluent Avro magic byte: {magic}")
+
+    resolved_writer = writer_schema
+    if resolved_writer is None and registry_url:
+        resolved_writer = fetch_schema_by_id(registry_url, schema_id)
+    if resolved_writer is None:
+        raise ValueError("Either writer_schema or registry_url must be provided.")
+
     buf = io.BytesIO(payload[5:])
-    record = fastavro.schemaless_reader(buf, writer_schema, reader_schema)
+    record = fastavro.schemaless_reader(buf, resolved_writer, reader_schema)
     return schema_id, record
 
 
@@ -66,11 +85,7 @@ def _extract_fields_by_name(schema_dict: dict[str, Any]) -> dict[str, dict[str, 
 def check_backward_compatibility(
     old_schema: dict[str, Any], new_schema: dict[str, Any]
 ) -> list[str]:
-    """Validate BACKWARD compatibility: new_schema (reader) can read data written by old_schema.
-
-    Every new field added in new_schema MUST specify a default value, and fields
-    present in old_schema cannot change to incompatible types.
-    """
+    """Validate BACKWARD compatibility: new_schema (reader) can read data written by old_schema."""
     issues: list[str] = []
     old_fields = _extract_fields_by_name(old_schema)
     new_fields = _extract_fields_by_name(new_schema)
@@ -81,7 +96,6 @@ def check_backward_compatibility(
                 f"New field '{name}' lacks a default value (breaks BACKWARD compatibility)."
             )
 
-    # Also inspect nested TransactionPayload if present
     def _find_record_fields(schema: dict[str, Any], target_name: str) -> dict[str, dict[str, Any]]:
         for f in schema.get("fields", []):
             ftype = f.get("type")
@@ -100,7 +114,8 @@ def check_backward_compatibility(
     for name, fdef in new_payload.items():
         if name not in old_payload and "default" not in fdef:
             issues.append(
-                f"Nested payload field '{name}' lacks a default value (breaks BACKWARD compatibility)."
+                f"Nested payload field '{name}' lacks a default value "
+                "(breaks BACKWARD compatibility)."
             )
 
     return issues

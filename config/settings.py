@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -106,6 +107,11 @@ class Settings(BaseSettings):
     schema_registry_url: str = Field(default="http://localhost:8081", alias="SCHEMA_REGISTRY_URL")
     kafka_connect_url: str = Field(default="http://localhost:8083", alias="KAFKA_CONNECT_URL")
     kafka_topic_prefix: str = Field(default="banking.public", alias="KAFKA_TOPIC_PREFIX")
+    kafka_serialization_format: Literal["json", "avro"] = Field(
+        default="json", alias="KAFKA_SERIALIZATION_FORMAT"
+    )
+    kafka_fail_on_data_loss: bool = Field(default=True, alias="KAFKA_FAIL_ON_DATA_LOSS")
+    kafka_starting_offsets: str = Field(default="earliest", alias="KAFKA_STARTING_OFFSETS")
 
     # Spark & Java
     spark_app_name: str = Field(default="RealtimeBankingStreamingPlatform", alias="SPARK_APP_NAME")
@@ -168,7 +174,10 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     def configure_spark_env(self) -> None:
-        """Export JAVA_HOME and HADOOP_HOME when present on Windows/Linux."""
+        """Export JAVA_HOME, HADOOP_HOME, PYSPARK_PYTHON, and SPARK_LOCAL_IP on Windows/Linux."""
+        os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
+        os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
+        os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
         if self.java_home and Path(self.java_home).exists():
             os.environ.setdefault("JAVA_HOME", self.java_home)
         if self.hadoop_home and Path(self.hadoop_home).exists():

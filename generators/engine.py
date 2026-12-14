@@ -173,6 +173,7 @@ class BankingDataGenerator:
         out = Path(output_dir)
         out.mkdir(parents=True, exist_ok=True)
         now_iso = _iso(self.anchor_time)
+        opened_past_iso = _iso(self.anchor_time - timedelta(days=365))
 
         # 1. Branches
         branches: list[dict[str, Any]] = []
@@ -260,7 +261,7 @@ class BankingDataGenerator:
                     "available_balance": "1000000000.0000",
                     "daily_limit": "500000000.0000",
                     "status": "active",
-                    "opened_at": now_iso,
+                    "opened_at": opened_past_iso,
                     "created_at": now_iso,
                     "updated_at": now_iso,
                 }
@@ -287,7 +288,7 @@ class BankingDataGenerator:
                     if seg in ("retail", "affluent")
                     else "1000000.0000",
                     "status": "active" if idx % 100 != 0 else "frozen",
-                    "opened_at": now_iso,
+                    "opened_at": opened_past_iso,
                     "created_at": now_iso,
                     "updated_at": now_iso,
                 }
@@ -399,7 +400,7 @@ class BankingDataGenerator:
                     "interest_rate_bps": self.rng.randint(350, 750),
                     "term_months": self.rng.choice([12, 24, 36, 48, 60, 120]),
                     "status": "active" if idx % 20 != 0 else "delinquent",
-                    "disbursed_at": now_iso,
+                    "disbursed_at": opened_past_iso,
                     "maturity_date": date(2030, 12, 31).isoformat(),
                     "created_at": now_iso,
                     "updated_at": now_iso,
@@ -756,7 +757,7 @@ class BankingDataGenerator:
                         available_balance=bal,
                         daily_limit=Decimal("250000.0000"),
                         status="active",
-                        opened_at=now,
+                        opened_at=now - timedelta(days=365),
                         created_at=now,
                         updated_at=now,
                     )
