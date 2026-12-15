@@ -25,4 +25,4 @@ Requires Docker Engine + Docker Compose v2+:
 - `.github/workflows/ci-integration.yml`: Ubuntu Linux runner with live PostgreSQL 16 (`wal_level=logical`), Redis 7, ClickHouse 24.8, and Spark Delta E2E tests.
 
 ## Optional Cloud IaC (`infrastructure/terraform/`)
-Contains AWS RDS PostgreSQL 16 (with `rds.logical_replication=1`), S3 versioned Delta Lakehouse bucket, and ElastiCache Redis templates (`me-central-1` GCC default). Do not apply without reviewing cloud billing.
+Contains modular AWS Terraform templates (VPC, IAM, KMS, Secrets Manager, S3, RDS, MSK, EMR, Glue, Redshift Serverless, EventBridge/SQS/Lambda/Step Functions, Lake Formation, Athena) targeting `me-central-1`. All billable workloads default to `enabled = false` in `dev.tfvars.example`. Review cost assumptions in [cost-and-cleanup.md](cost-and-cleanup.md) before enabling resources.

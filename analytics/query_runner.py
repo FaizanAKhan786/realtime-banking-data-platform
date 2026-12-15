@@ -42,7 +42,7 @@ def apply_views(conn: duckdb.DuckDBPyConnection, views_path: Path = VIEWS_SQL_PA
 
 
 def run_all_queries(db_path: Path | None = None) -> dict[str, dict[str, Any]]:
-    """Execute all 32 analytical queries against DuckDB and record row counts & timings."""
+    """Execute all analytical SQL queries against DuckDB and record row counts & timings."""
     target = (db_path or get_settings().local_duckdb_path).resolve()
     queries = load_named_queries()
     results: dict[str, dict[str, Any]] = {}

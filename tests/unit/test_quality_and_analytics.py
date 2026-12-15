@@ -1,4 +1,4 @@
-"""Unit tests for 35 DQ rules, quarantine, reconciliation, Star Schema SCD1/SCD2, and 32 SQL queries."""
+"""Unit tests for DQ rules, quarantine, reconciliation, Star Schema SCD1/SCD2, and SQL queries."""
 
 from __future__ import annotations
 
@@ -115,7 +115,7 @@ def test_dq_35_rules_quarantine_scd_and_32_queries(tmp_path: Path) -> None:
     fact_cnt = wh.load_fact_transactions_incremental()
     assert fact_cnt == 400
 
-    # 5. Execute all 32 SQL queries + EXPLAIN ANALYZE optimization comparison
+    # 5. Execute analytical SQL queries + EXPLAIN ANALYZE optimization comparison
     queries = load_named_queries()
     assert len(queries) >= 32
     q_results = run_all_queries(db_path=duck_path)
