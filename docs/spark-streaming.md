@@ -9,7 +9,7 @@
    - **Tumbling Window**: 1-hour currency/status volume aggregations with `15 minutes` event-time watermark.
    - **Sliding Window**: 5-minute windows sliding every 1 minute per payment channel.
 
-## Actual Delivery Semantics (Honest Engineering Assessment)
+## Delivery Semantics by Stage
 - **Kafka / File Source -> Spark**: **At-least-once** via Spark Structured Streaming checkpointing (`checkpointLocation`).
 - **Spark -> Delta Lake Bronze**: **At-least-once** append (idempotency achieved downstream in Silver).
 - **Spark -> Delta Lake Silver**: **Effectively-once** (idempotent `MERGE INTO` keyed on `transaction_id` + LSN monotonicity guard).

@@ -32,7 +32,7 @@
 
     <rect x="1110" y="110" width="130" height="90" rx="10" fill="#7f1d1d"/>
     <text x="1175" y="145" fill="#fff" font-size="13" font-weight="700">DLQ / Quarantine</text>
-    <text x="1175" y="166" fill="#fecaca" font-size="11">35 DQ Rules</text>
+    <text x="1175" y="166" fill="#fecaca" font-size="11">52 DQ Rules</text>
     <text x="1175" y="183" fill="#fca5a5" font-size="11">Reprocessing</text>
   </g>
 

@@ -12,7 +12,7 @@ Set-Location $Root
 Write-Host "=== Real-Time Banking Data Platform Setup ===" -ForegroundColor Cyan
 
 # 1. Check Python & Java
-$PythonExe = if (Test-Path ".venv\Scripts\python.exe") { ".venv\Scripts\python.exe" } else { "C:\Users\halal\AppData\Local\Programs\Python\Python312\python.exe" }
+$PythonExe = if (Test-Path ".venv\Scripts\python.exe") { ".venv\Scripts\python.exe" } elseif (Get-Command python -ErrorAction SilentlyContinue) { (Get-Command python).Source } else { throw "Python executable not found in PATH or .venv" }
 if (-not (Test-Path $PythonExe)) { $PythonExe = "python" }
 & $PythonExe --version
 

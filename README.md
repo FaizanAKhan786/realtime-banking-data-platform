@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/React-18%20TypeScript-61DAFB?logo=react&logoColor=black" alt="React"/>
 </p>
 
-> **Synthetic Data Notice**: All customer, account, merchant, card, loan, and transaction records in this independent portfolio project are deterministically generated synthetic data (`seed=42`). No real banking networks, customer PII, or external financial services are connected.
+> **Note**: All customer, account, merchant, card, loan, and transaction records are deterministically generated synthetic data (`seed=42`). No external banking networks or customer PII are connected.
 
 ---
 
@@ -28,13 +28,13 @@ Modern retail and corporate banks across GCC and global corridors require sub-se
 
 This platform solves that end-to-end across both local/Docker execution and modular AWS Lakehouse Infrastructure-as-Code by pairing a **13-table double-entry PostgreSQL 16 ledger** (`NUMERIC(18,4)` precision, idempotency keys, monthly range partitioning) with **Debezium `pgoutput` Change Data Capture**, **Apache Kafka (KRaft) + Avro Schema Registry**, **Spark Structured Streaming** into **Medallion Delta Lake (`Bronze -> Silver -> Gold`)**, **AWS Glue (8 jobs)**, **Amazon Redshift Serverless (`_delta_log` COPY Manifest)** + **`dbt-core` (`26` models, SCD1/SCD2)**, **Athena queries**, **ClickHouse / DuckDB Star Schema**, **Redis cache-aside**, **52 automated Data Quality rules + Lake Formation RBAC**, **8 Airflow/MWAA DAGs**, **EventBridge/SQS/Lambda/Step Functions**, **FastAPI**, a **6-page React TypeScript drill-down dashboard**, and **Prometheus + CloudWatch EMF + Grafana** observability.
 
-## Actual Implementation & Verification Status
+## Execution Modes
 
-| Execution Mode | Status | Notes |
+| Mode | Environment | Highlights |
 | --- | --- | --- |
-| **Lightweight Local Mode (Windows 11)** | **VERIFIED** | Native Python 3.12, Java 17, Hadoop 3.3.6, PySpark 3.5.3 + Delta Lake 3.2.1, `dbt-core` 1.8.9 + `dbt-duckdb` 1.8.4 (26 models, 37 data tests, incremental + SCD2), FastAPI, React + Vite UI (all 6 pages + drill-down drawer visually verified), `24 passed, 2 skipped` pytest at **88% coverage**, 10K/100K/1M benchmarks executed. |
-| **Full Docker Mode** | **CONFIGURED & CI-TARGETED** | `docker compose --profile full config --quiet` validated (`EXIT=0`). Local Docker Desktop engine on this host is blocked by `hasNoVirtualization: true`; live multi-container Postgres/Kafka/Debezium/ClickHouse/Redis suites execute in Ubuntu GitHub Actions CI. |
-| **AWS Target Platform (`aws/`, `dbt/`, `infrastructure/terraform/`)** | **CONFIGURED + LOCALLY VALIDATED (CLOUD BLOCKED)** | 12 Terraform modules (all paid resources default `enabled = false`), 8 Glue PySpark jobs, Redshift DDL + `_delta_log` COPY Manifest exporter, Athena SQL, MWAA configs, and EventBridge/SQS/Lambda/Step Functions tested locally/offline + `dbt parse --target redshift`. Live AWS provisioning/Redshift runs require authorized cloud credentials. |
+| **Lightweight Local Mode** | Windows 11 / Linux / macOS | Runs Python 3.11+, Java 17, PySpark 3.5.3 + Delta Lake 3.2.1, `dbt-core` 1.8.9 + `dbt-duckdb` 1.8.4 (26 models, 37 data tests, incremental + SCD2), FastAPI, and React + Vite natively without containers. |
+| **Full Docker Mode** | Linux Docker / CI | Full multi-container PostgreSQL 16 (logical WAL), Kafka KRaft, Schema Registry, Debezium, Spark, ClickHouse, Redis, Prometheus, and Grafana stack via `docker compose --profile full`. |
+| **AWS Target Stack** | `aws/`, `dbt/`, `infrastructure/terraform/` | 12 Terraform modules (`enabled = false` defaults for paid services), 8 Glue PySpark jobs, Redshift Serverless DDL + `_delta_log` COPY Manifest exporter, Athena SQL, MWAA configs, and EventBridge/SQS/Lambda/Step Functions. |
 
 ---
 
@@ -79,7 +79,7 @@ realtime-banking-data-platform/
 ├── database/                # 13-table SQLAlchemy models, Alembic migrations, Postgres DDL & ledger
 ├── dbt_project/             # 26 dbt models (staging, int, marts, SCD2 snap_customers, 37 data tests)
 ├── docker/                  # Dockerfiles (API, Spark, Frontend Nginx)
-├── docs/                    # Architecture, Redshift opt, Governance, Data Dict, Cost/Cleanup, 90 Q&A
+├── docs/                    # Architecture, Redshift opt, Governance, Data Dict, Cost/Cleanup & runbooks
 ├── frontend/                # React 18 + TypeScript + Tailwind + Recharts 6-page drill-down UI
 ├── generators/              # Deterministic Faker CLI & real-time CDC stream generator
 ├── infrastructure/terraform/# 12 modular AWS Terraform modules (paid workloads default enabled=false)
@@ -167,7 +167,7 @@ Full details in [docs/performance-report.md](docs/performance-report.md) and [do
 
 - **Stream Emitter Throughput**: `5,724.94 EPS` (local Debezium CDC envelope stream).
 - **Single-Node Windows Spark Micro-Batch (5,000 rows)**: `62.81 EPS` cold start (`79.61s` including JVM boot) / `161.4 EPS` warm micro-batch (`30.98s` reusing active `SparkSession`); scaling past `5,000 EPS` requires persistent cluster executors and partitioned incremental Gold merges.
-- **Modeled AWS Unit Cost Assumption (Not Measured Live)**: `~$0.42 / 1M events` (`me-central-1` EMR Serverless + S3 + MSK Serverless assumption, see [docs/cost-and-cleanup.md](docs/cost-and-cleanup.md)).
+- **Estimated AWS Unit Cost (Baseline Model)**: `~$0.42 / 1M events` (`me-central-1` EMR Serverless + S3 + MSK Serverless estimate; see [docs/cost-and-cleanup.md](docs/cost-and-cleanup.md)).
 
 ---
 
@@ -182,10 +182,10 @@ Full details in [docs/performance-report.md](docs/performance-report.md) and [do
 
 ---
 
-## Documentation & Interview Prep
-- **Technical Docs**: [Architecture](docs/architecture.md) · [Database Design](docs/database-design.md) · [CDC](docs/cdc-implementation.md) · [Kafka](docs/kafka-design.md) · [Spark Streaming](docs/spark-streaming.md) · [Data Modeling](docs/data-modeling.md) · [Redshift Optimization](docs/redshift-optimization.md) · [Governance](docs/governance.md) · [Data Dictionary](docs/data-dictionary.md) · [Cost & Cleanup](docs/cost-and-cleanup.md) · [Data Quality](docs/data-quality.md) · [Performance](docs/performance-report.md) · [Failure Recovery](docs/failure-recovery.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) · [Demo Guide](docs/demo-guide.md) · [API Docs](docs/api-documentation.md) · [ADRs](docs/architecture-decisions.md) · [Compatibility](docs/dependency-compatibility.md)
-- **Interview Preparation**: [90 Technical Q&A + Live Demo Script](docs/INTERVIEW_PREPARATION.md) · [System Design Explanation](docs/system-design-explanation.md) · [Walkthrough Scripts](docs/project-walkthrough.md) · [Technical Decisions](docs/technical-decisions.md) · [Learning Notes](docs/learning-notes.md) · [Resume Bullets & Skills Matrix](docs/RESUME_BULLETS.md)
+## Documentation
+- **Technical Reference**: [Architecture](docs/architecture.md) · [Database Design](docs/database-design.md) · [CDC](docs/cdc-implementation.md) · [Kafka](docs/kafka-design.md) · [Spark Streaming](docs/spark-streaming.md) · [Data Modeling](docs/data-modeling.md) · [Redshift Optimization](docs/redshift-optimization.md) · [Governance](docs/governance.md) · [Data Dictionary](docs/data-dictionary.md) · [Cost & Cleanup](docs/cost-and-cleanup.md) · [Data Quality](docs/data-quality.md) · [Performance](docs/performance-report.md) · [Failure Recovery](docs/failure-recovery.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) · [Demo Guide](docs/demo-guide.md) · [API Docs](docs/api-documentation.md) · [ADRs](docs/architecture-decisions.md) · [Technical Decisions](docs/technical-decisions.md) · [Compatibility](docs/dependency-compatibility.md)
 
-## Known Limitations & Future Improvements
-- **Local Windows Docker Virtualization**: Local Linux containers cannot boot on hosts with CPU virtualization disabled (`hasNoVirtualization: true`); live multi-container Postgres/Kafka/Debezium/ClickHouse orchestration runs in Linux Docker hosts and GitHub Actions CI.
-- **Future v2.0**: Real-time Spark/Flink CEP fraud scoring, OpenTelemetry distributed tracing, and Kubernetes Helm charts.
+## Roadmap
+- Real-time Spark/Flink CEP fraud scoring
+- OpenTelemetry distributed tracing across Kafka, Spark, and FastAPI
+- Kubernetes / Helm charts for EKS deployment
