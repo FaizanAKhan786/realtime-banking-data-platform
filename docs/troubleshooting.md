@@ -1,9 +1,9 @@
 # Troubleshooting & Operations Runbook
 
-## 1. Docker Desktop Blocked on Windows (`hasNoVirtualization: true`)
+## 1. Docker Desktop Fails to Start on Windows
 - **Symptom**: `failed to connect to //./pipe/dockerDesktopLinuxEngine`.
-- **Root Cause**: Hardware CPU virtualization (VT-x/AMD-V) or Windows Virtual Machine Platform is disabled.
-- **Resolution**: Run Lightweight Local Mode (`.\scripts\setup.ps1` + `.\scripts\demo.ps1`), which executes real PySpark, Delta Lake, DuckDB, FastAPI, and React natively on Windows without Linux containers.
+- **Root Cause**: Hardware CPU virtualization (VT-x/AMD-V) or Windows Virtual Machine Platform is disabled, or Docker Desktop engine is stopped.
+- **Resolution**: Either enable virtualization / start Docker Desktop, or run Lightweight Local Mode (`.\scripts\setup.ps1` + `.\scripts\demo.ps1`), which executes PySpark, Delta Lake, DuckDB, FastAPI, and React natively on Windows without Linux containers.
 
 ## 2. PowerShell Execution Policy Blocks `npm.ps1`
 - **Symptom**: `File C:\Program Files\nodejs\npm.ps1 cannot be loaded because running scripts is disabled`.

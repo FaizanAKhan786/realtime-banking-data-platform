@@ -22,6 +22,6 @@ For evolving multi-tenant analytics schemas where query access patterns shift or
 - Always leave sort keys unencoded (`RAW` implicitly handled by Redshift `CREATE TABLE` when `ENCODE AUTO` is used) for optimal binary search on zone maps.
 - Inspect plans using `EXPLAIN SELECT ...`: verify `DS_DIST_NONE` on `fact_transactions JOIN dim_customer`, check zero `DS_BCAST_INNER` on large fact tables, and confirm Materialized View Auto-Rewrite hits `mv_daily_currency_summary`.
 
-## 4. Verification Status
-- **Configured & SQL-verified**: DDL, manifest exporter, `EXPLAIN`-ready queries, and dbt models (`dbt parse --target redshift` + full `dbt run`/`dbt test` parity verified locally on DuckDB `1.1.3`).
-- **Cloud-only / Blocked locally**: Live AWS Redshift Serverless query timing is not claimed because no billable AWS Redshift cluster is provisioned in this session.
+## 4. Verification Scope
+- **Local & CI**: Redshift SQL schemas, `_delta_log` COPY Manifest exporter, `EXPLAIN`-ready queries, and `dbt_project/` (`dbt parse --target redshift` + full `dbt run`/`dbt test` parity verified locally against DuckDB `1.1.3`).
+- **Live AWS Execution**: Requires an active AWS Redshift Serverless workgroup configured via `REDSHIFT_HOST` and IAM credentials.

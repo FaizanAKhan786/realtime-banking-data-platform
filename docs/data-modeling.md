@@ -9,5 +9,5 @@
 - `fact_transactions`: `ReplacingMergeTree(updated_at)` partitioned by `toYYYYMM(event_time)` and ordered by `(currency, event_time, transaction_id)`.
 - Materialized Views (`SummingMergeTree`) automatically maintain `hourly_transaction_summary`, `daily_financial_summary`, `merchant_performance`, and `payment_channel_analytics`.
 
-## 32 Analytical Queries ([01_analytical_queries.sql](../analytics/queries/01_analytical_queries.sql))
+## 54 Analytical Queries ([01_analytical_queries.sql](../analytics/queries/01_analytical_queries.sql) & [02_warehouse_and_aws_queries.sql](../analytics/queries/02_warehouse_and_aws_queries.sql))
 Includes CTEs, recursive CTEs (calendar & hourly gap-filling spines), window functions (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `LAG`, `LEAD`, `NTILE`, `FIRST_VALUE`, `PERCENT_RANK`), running totals, 7-day rolling averages, MoM growth, cohort retention, velocity anomaly detection, and double-entry ledger balance verification.

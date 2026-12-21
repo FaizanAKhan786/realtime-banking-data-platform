@@ -248,9 +248,8 @@ def run_benchmark_suite(
         "p99_latency_ms": rows[-1]["uncached_p99_ms"],
         "dlq_events": dlq_events,
         "scales": rows,
-        "estimated_cloud_cost_assumptions_not_measured": {
-            "disclaimer": "Modeled AWS unit estimates ONLY; not measured against live billed AWS accounts.",
-            "assumptions": "me-central-1 EMR Serverless 4 vCPU + S3 Standard + MSK Serverless baseline",
+        "estimated_cloud_cost": {
+            "note": "Modeled baseline estimate (me-central-1 EMR Serverless 4 vCPU + S3 Standard + MSK Serverless).",
             "estimated_usd_per_1m_events": 0.42,
         },
     }

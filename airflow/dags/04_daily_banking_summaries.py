@@ -18,7 +18,7 @@ def _refresh_summaries() -> dict:
 with DAG(
     dag_id="banking_04_daily_banking_summaries",
     default_args=DEFAULT_BANKING_ARGS,
-    description="Refreshes analytical summary views and validates 32 analytical SQL queries",
+    description="Refreshes analytical summary views and validates analytical SQL queries",
     schedule="30 1 * * *",
     start_date=datetime(2026, 12, 1, tzinfo=UTC),
     catchup=False,

@@ -13,8 +13,8 @@
 - **Rationale**: Guarantees effectively-once sink semantics under Kafka/Spark at-least-once replay and prevents late-arriving out-of-order events from reverting newer transaction state.
 
 ## ADR-004: Dual-Mode Analytical Store (ClickHouse in Docker, DuckDB Locally)
-- **Decision**: Support ClickHouse `ReplacingMergeTree` + Materialized Views in Docker/CI while mirroring Star Schema & 32 analytical queries in DuckDB for Windows local mode without virtualization.
-- **Rationale**: Enables real SQL execution, EXPLAIN ANALYZE benchmarks, and a fully functional FastAPI + React dashboard even when Docker Desktop virtualization is unavailable.
+- **Decision**: Support ClickHouse `ReplacingMergeTree` + Materialized Views in Docker/CI while mirroring Star Schema & 54 analytical queries in DuckDB for Lightweight Local Mode.
+- **Rationale**: Enables native SQL execution, EXPLAIN ANALYZE benchmarks, and a complete FastAPI + React analytics backend on developer machines without requiring Docker containers.
 
 ## ADR-005: Redis as Non-Authoritative Cache-Aside Only
 - **Decision**: Use Redis exclusively for analytics read caching with short TTLs (`60s`) and graceful in-memory fallback.

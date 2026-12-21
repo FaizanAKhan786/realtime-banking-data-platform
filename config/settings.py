@@ -118,12 +118,8 @@ class Settings(BaseSettings):
     spark_master: str = Field(default="local[*]", alias="SPARK_MASTER")
     spark_driver_memory: str = Field(default="2g", alias="SPARK_DRIVER_MEMORY")
     spark_sql_shuffle_partitions: int = Field(default=8, alias="SPARK_SQL_SHUFFLE_PARTITIONS")
-    java_home: str = Field(
-        default=r"C:\Users\halal\AppData\Local\Programs\jdk-17", alias="JAVA_HOME"
-    )
-    hadoop_home: str = Field(
-        default=r"C:\Users\halal\AppData\Local\Programs\hadoop-3.3.6", alias="HADOOP_HOME"
-    )
+    java_home: str = Field(default="", alias="JAVA_HOME")
+    hadoop_home: str = Field(default="", alias="HADOOP_HOME")
 
     # MinIO
     minio_endpoint: str = Field(default="http://localhost:9000", alias="MINIO_ENDPOINT")
@@ -178,11 +174,14 @@ class Settings(BaseSettings):
         os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
         os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
         os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
-        if self.java_home and Path(self.java_home).exists():
-            os.environ.setdefault("JAVA_HOME", self.java_home)
-        if self.hadoop_home and Path(self.hadoop_home).exists():
-            os.environ.setdefault("HADOOP_HOME", self.hadoop_home)
-            hadoop_bin = str(Path(self.hadoop_home) / "bin")
+        local_programs = Path.home() / "AppData" / "Local" / "Programs"
+        java_dir = Path(self.java_home) if self.java_home else local_programs / "jdk-17"
+        hadoop_dir = Path(self.hadoop_home) if self.hadoop_home else local_programs / "hadoop-3.3.6"
+        if java_dir.exists():
+            os.environ.setdefault("JAVA_HOME", str(java_dir))
+        if hadoop_dir.exists():
+            os.environ.setdefault("HADOOP_HOME", str(hadoop_dir))
+            hadoop_bin = str(hadoop_dir / "bin")
             if hadoop_bin not in os.environ.get("PATH", ""):
                 os.environ["PATH"] = f"{hadoop_bin}{os.pathsep}{os.environ.get('PATH', '')}"
 
