@@ -68,17 +68,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.ivy2
-          key: ivy2-${{ runner.os }}-${{ hashFiles('requirements.txt', 'spark_jobs/session.py') }}
-      - name: Download Spark and Delta jars (with retries)
+          key: ivy2-v2-${{ runner.os }}-${{ hashFiles('requirements.txt', 'spark_jobs/session.py') }}
+      - name: Download Spark and Delta jars (Maven Central, then Google mirror)
         run: |
-          for attempt in 1 2 3 4 5; do
-            if python -c "from spark_jobs.session import build_spark_session; build_spark_session('JarWarmup').stop()"; then
+          # Maven Central sometimes refuses shared CI runner IPs, so alternate with a mirror.
+          central=https://repo1.maven.org/maven2/
+          mirror=https://maven-central.storage-download.googleapis.com/maven2/
+          pom=io/delta/delta-spark_2.12/3.2.1/delta-spark_2.12-3.2.1.pom
+          for repo in "$central" "$mirror" "$central" "$mirror"; do
+            echo "Trying $repo (HTTP $(curl -s -o /dev/null -w '%{http_code}' "$repo$pom" || true))"
+            if DEFAULT_ARTIFACT_REPOSITORY="$repo" python -c "from spark_jobs.session import build_spark_session; build_spark_session('JarWarmup').stop()"; then
               exit 0
             fi
-            echo "Attempt $attempt failed; retrying in $((attempt * 15))s"
-            sleep $((attempt * 15))
+            sleep 10
           done
-          echo "::error::Could not download Spark/Delta jars after 5 attempts"
+          echo "::error::Could not download Spark/Delta jars from Maven Central or the mirror"
           exit 1
       - name: Run Spark, Delta Lake, Alembic, PostgreSQL, Redis, ClickHouse & E2E tests
         env:
@@ -109,17 +113,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.ivy2
-          key: ivy2-${{ runner.os }}-${{ hashFiles('requirements.txt', 'spark_jobs/session.py') }}
-      - name: Download Spark and Delta jars (with retries)
+          key: ivy2-v2-${{ runner.os }}-${{ hashFiles('requirements.txt', 'spark_jobs/session.py') }}
+      - name: Download Spark and Delta jars (Maven Central, then Google mirror)
         run: |
-          for attempt in 1 2 3 4 5; do
-            if python -c "from spark_jobs.session import build_spark_session; build_spark_session('JarWarmup').stop()"; then
+          # Maven Central sometimes refuses shared CI runner IPs, so alternate with a mirror.
+          central=https://repo1.maven.org/maven2/
+          mirror=https://maven-central.storage-download.googleapis.com/maven2/
+          pom=io/delta/delta-spark_2.12/3.2.1/delta-spark_2.12-3.2.1.pom
+          for repo in "$central" "$mirror" "$central" "$mirror"; do
+            echo "Trying $repo (HTTP $(curl -s -o /dev/null -w '%{http_code}' "$repo$pom" || true))"
+            if DEFAULT_ARTIFACT_REPOSITORY="$repo" python -c "from spark_jobs.session import build_spark_session; build_spark_session('JarWarmup').stop()"; then
               exit 0
             fi
-            echo "Attempt $attempt failed; retrying in $((attempt * 15))s"
-            sleep $((attempt * 15))
+            sleep 10
           done
-          echo "::error::Could not download Spark/Delta jars after 5 attempts"
+          echo "::error::Could not download Spark/Delta jars from Maven Central or the mirror"
           exit 1
       - name: Start Postgres 16 + Kafka KRaft + Schema Registry + Debezium Connect
         run: |
